@@ -175,6 +175,7 @@ def build_advanced_page(window) -> QtWidgets.QWidget:
     window.inputBackendCombo.addItem(window.i18n.t("inputBackend.windowMessage", "Window Message"), "window-message")
     window.inputBackendCombo.addItem(window.i18n.t("inputBackend.virtualHid", "Virtual HID (planned)"), "virtual-hid")
     window.inputBackendCombo.addItem(window.i18n.t("inputBackend.hardwareHid", "Hardware HID (planned)"), "hardware-hid")
+    window.inputBackendCombo.addItem(window.i18n.t("inputBackend.serialHid", "Serial HID (RP2040 hardware)"), "serial-hid")
     current_backend = window.settings.data.get("inputBackend", "auto")
     current_backend = {"sendinput": "native-sendinput", "native-scancode": "native-sendinput", "python-fallback": "python-sendinput"}.get(current_backend, current_backend)
     for i in range(window.inputBackendCombo.count()):
@@ -256,6 +257,7 @@ def build_advanced_page(window) -> QtWidgets.QWidget:
     window.clickerInputBackendCombo.addItem(window.i18n.t("inputBackend.windowMessage", "Window Message"), "window-message")
     window.clickerInputBackendCombo.addItem(window.i18n.t("inputBackend.virtualHid", "Virtual HID (planned)"), "virtual-hid")
     window.clickerInputBackendCombo.addItem(window.i18n.t("inputBackend.hardwareHid", "Hardware HID (planned)"), "hardware-hid")
+    window.clickerInputBackendCombo.addItem(window.i18n.t("inputBackend.serialHid", "Serial HID (RP2040 hardware)"), "serial-hid")
     window.clickerInputBackendCombo.currentIndexChanged.connect(lambda _index: window._schedule_live_apply())
     clicker_backend_layout.addWidget(window.clickerInputBackendCombo)
     clicker_backend_layout.addStretch()

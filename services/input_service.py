@@ -24,6 +24,7 @@ from services.input_backends import (
     BACKEND_NATIVE_SENDINPUT,
     BACKEND_PYTHON_SENDINPUT,
     BACKEND_WINDOW_MESSAGE,
+    BACKEND_SERIAL_HID,
     normalize_backend,
     normalize_fallback_policy,
     get_backend_status,
@@ -168,6 +169,18 @@ class InputService:
         if fallback_reason and backend == requested:
             self._log_route(action, backend, "unavailable", f"button={button_name}", requested=requested, reason=fallback_reason)
             return
+        if backend == BACKEND_SERIAL_HID:
+            from services.serial_hid_backend import get_instance
+            hid = get_instance()
+            if hid.ensure_connected():
+                ok = hid.mouse_down(button_name) if down and not up else (
+                    hid.mouse_up(button_name) if up and not down else hid.click_mouse(button_name)
+                )
+                if ok:
+                    self._log_route(action, backend, "serial-hid", f"button={button_name}", requested=requested, reason=fallback_reason)
+                    return
+            log_message(f"InputService serial-hid {action} failed: button={button_name}")
+            return
         if backend == BACKEND_WINDOW_MESSAGE:
             if self._mouse_button_window_message(button_name, down=down, up=up):
                 self._log_route(action, backend, "window-message", f"button={button_name}", requested=requested, reason=fallback_reason)
@@ -212,6 +225,14 @@ class InputService:
         except Exception:
             self._log_route("mouseMoveRelative", self.backend(), "invalid", f"dx={dx} dy={dy}")
             return
+        requested = self.backend()
+        backend, fallback_reason = self._resolve_backend(requested)
+        if backend == BACKEND_SERIAL_HID:
+            from services.serial_hid_backend import get_instance
+            hid = get_instance()
+            if hid.ensure_connected() and hid.mouse_move_relative(move_x, move_y):
+                self._log_route("mouseMoveRelative", backend, "serial-hid", f"dx={move_x} dy={move_y}", requested=requested, reason=fallback_reason)
+                return
         sendinput_mouse_move_relative(move_x, move_y)
         self._log_route("mouseMoveRelative", self.backend(), "python-sendinput", f"dx={move_x} dy={move_y}")
 

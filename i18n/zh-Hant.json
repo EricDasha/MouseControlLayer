@@ -210,6 +210,7 @@
   "inputBackend.pythonSendInput": "Python SendInput 兜底",
   "inputBackend.virtualHid": "虛擬 HID（預留）",
   "inputBackend.hardwareHid": "硬體 HID（預留）",
+  "inputBackend.serialHid": "串口 HID（RP2040 硬件）",
   "macro.action.keyDown": "按下按鍵",
   "macro.action.keyUp": "鬆開按鍵",
   "macro.preview.action.keyDown": "按下 {0}",

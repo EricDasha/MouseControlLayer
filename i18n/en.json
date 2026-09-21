@@ -223,6 +223,7 @@
   "inputBackend.pythonSendInput": "Python SendInput fallback",
   "inputBackend.virtualHid": "Virtual HID (planned)",
   "inputBackend.hardwareHid": "Hardware HID (planned)",
+  "inputBackend.serialHid": "Serial HID (RP2040 hardware)",
   "macro.action.keyDown": "Key Down",
   "macro.action.keyUp": "Key Up",
   "macro.preview.action.keyDown": "Key down {0}",

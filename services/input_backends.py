@@ -13,6 +13,12 @@ from typing import Any, Dict
 
 from services import native_input
 
+try:
+    import serial as _serial  # noqa: F401
+    SERIAL_AVAILABLE = True
+except ImportError:
+    SERIAL_AVAILABLE = False
+
 
 BACKEND_AUTO = "auto"
 BACKEND_NATIVE_SENDINPUT = "native-sendinput"
@@ -20,6 +26,7 @@ BACKEND_PYTHON_SENDINPUT = "python-sendinput"
 BACKEND_WINDOW_MESSAGE = "window-message"
 BACKEND_VIRTUAL_HID = "virtual-hid"
 BACKEND_HARDWARE_HID = "hardware-hid"
+BACKEND_SERIAL_HID = "serial-hid"
 BACKEND_SENDINPUT = "sendinput"  # legacy alias
 BACKEND_NATIVE_SCANCODE = "native-scancode"  # legacy alias
 BACKEND_PYTHON_FALLBACK = "python-fallback"  # legacy alias
@@ -37,6 +44,7 @@ VALID_BACKENDS = {
     BACKEND_WINDOW_MESSAGE,
     BACKEND_VIRTUAL_HID,
     BACKEND_HARDWARE_HID,
+    BACKEND_SERIAL_HID,
     *BACKEND_ALIASES.keys(),
 }
 INPUT_BACKENDS = {
@@ -46,6 +54,7 @@ INPUT_BACKENDS = {
     BACKEND_WINDOW_MESSAGE,
     BACKEND_VIRTUAL_HID,
     BACKEND_HARDWARE_HID,
+    BACKEND_SERIAL_HID,
 }
 INPUT_BACKEND_ALIASES = BACKEND_ALIASES
 
@@ -149,12 +158,33 @@ class HardwareHidBackend(InputBackend):
         return BackendStatus(self.name, False, "unavailable", "device_not_connected", self.capabilities)
 
 
+class SerialHidBackend(InputBackend):
+    name = BACKEND_SERIAL_HID
+    capabilities = BackendCapabilities(True, True, False, False)
+
+    def status(self) -> BackendStatus:
+        if os.name != "nt":
+            return BackendStatus(self.name, False, "unavailable", "unsupported_os", self.capabilities)
+        if not SERIAL_AVAILABLE:
+            return BackendStatus(self.name, False, "unavailable", "pyserial_not_installed", self.capabilities)
+        from services.serial_hid_backend import find_device_port
+        port = find_device_port()
+        return BackendStatus(
+            self.name,
+            available=port is not None,
+            state="ready" if port is not None else "device_absent",
+            reason=None if port is not None else "device_not_connected",
+            capabilities=self.capabilities,
+        )
+
+
 _BACKENDS: Dict[str, InputBackend] = {
     BACKEND_NATIVE_SENDINPUT: NativeSendInputBackend(),
     BACKEND_PYTHON_SENDINPUT: PythonSendInputBackend(),
     BACKEND_WINDOW_MESSAGE: WindowMessageBackend(),
     BACKEND_VIRTUAL_HID: VirtualHidBackend(),
     BACKEND_HARDWARE_HID: HardwareHidBackend(),
+    BACKEND_SERIAL_HID: SerialHidBackend(),
 }
 
 

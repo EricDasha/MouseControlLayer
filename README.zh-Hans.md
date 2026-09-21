@@ -144,8 +144,22 @@ MouseControlLayer 主要依赖 Windows API / SendInput 实现输入模拟，不�
 | `window-message` | 兼容 | 向前台窗口消息链发送输入消息 |
 | `virtual-hid` | 预留 | 为后续虚拟 HID / 驱动输入预留 |
 | `hardware-hid` | 预留 | 为外部硬件输入模式预留 |
+| `serial-hid` | 可用（需硬件） | RP2040 真硬件 HID，见下节 |
 
 这些后端不能保证绕过游戏、反作弊或系统权限限制。
+
+## 进阶玩法：硬件 HID（RP2040 当鼠标）
+
+有些游戏不吃 `SendInput`——它自带"这是模拟输入"的标记，只读原始输入 / 驱动层输入的程序会直接扔掉。`serial-hid` 后端换了一条路：一块 10 块钱的 RP2040 开发板插 USB 后**就是一个真鼠标**，MCL 从串口发指令，板子用鼠标的"身份"上报动作。目标程序眼里这就是个物理鼠标，分不出来。
+
+想试的话，四步：
+
+1. **买**：`RP2040-Zero` 裸板（Type-C 口，约 8–15 元）+ 一根能传数据的 Type-C→USB-A 线。别买带壳的成品（BOOTSEL 被锁，进不了烧录模式），Leonardo / ESP32 也别买。
+2. **烧录**：按住板上的 `BOOTSEL` 插线 → 电脑弹出一个叫 `RPI-RP2` 的 U 盘 → 把 `rp2040/firmware/` 里的 `.uf2` 拖进去。
+3. **上板**：弹出 `CIRCUITPY` U 盘后，把 `rp2040/circuitpython/` 下的 `boot.py`、`code.py`、`lib/` 文件夹拷到它根目录 → 拔了重插一次。
+4. **用**：在"高级"页把连点方案后端切到 `串口 HID（RP2040 硬件）`。板子拔了再插也能用（COM 口号可能变，MCL 是按 VID/PID 自动找的，不认号）。
+
+详细的接线、协议和验机清单在 [docs/hardware-hid-setup.md](docs/hardware-hid-setup.md)。提醒一句：点得再"真"，节奏太固定还是可能被服务器端统计，间隔里加点随机抖动更稳。
 
 ## 项目结构
 

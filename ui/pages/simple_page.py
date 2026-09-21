@@ -5,6 +5,8 @@ from PySide6 import QtCore, QtWidgets
 
 from ui.pages.common import create_info_card
 
+MCL_VERSION = "1.2.1"
+
 
 def build_simple_page(window) -> QtWidgets.QWidget:
     """Build the simple mode page and attach widgets to the window."""
@@ -18,6 +20,12 @@ def build_simple_page(window) -> QtWidgets.QWidget:
     window.statusBadge.setFixedHeight(56)
     window._update_status_badge()
     layout.addWidget(window.statusBadge)
+
+    window.versionLabel = QtWidgets.QLabel(f"v{MCL_VERSION}")
+    window.versionLabel.setAlignment(QtCore.Qt.AlignCenter)
+    window.versionLabel.setStyleSheet("color: rgba(142, 142, 147, 0.75); font-size: 11px;")
+    window.versionLabel.setObjectName("versionLabel")
+    layout.addWidget(window.versionLabel)
 
     window.configCard = create_info_card(
         window.i18n.t("simple.config.title", "Current Configuration")

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-VALID_INPUT_BACKENDS = {"auto", "native-sendinput", "python-sendinput", "window-message", "virtual-hid", "hardware-hid"}
+VALID_INPUT_BACKENDS = {"auto", "native-sendinput", "python-sendinput", "window-message", "virtual-hid", "hardware-hid", "serial-hid"}
 INPUT_BACKEND_ALIASES = {"sendinput": "native-sendinput", "native-scancode": "native-sendinput", "python-fallback": "python-sendinput"}
 
 
