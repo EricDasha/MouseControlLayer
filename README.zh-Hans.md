@@ -4,179 +4,132 @@
 
 # MouseControlLayer
 
-MouseControlLayer 是一个 Windows 鼠标 / 键盘控制工具，主要用于鼠标锁定、自动点击和简单宏操作。
+<div align="center">
 
-它最开始只是想做一个“把鼠标锁在屏幕中心”的小工具。后来因为实际使用里还需要连点、快捷键、窗口规则和一些宏动作，所以逐渐整理成了现在这个项目。
+[![Windows CI](https://github.com/EricDasha/MouseControlLayer/actions/workflows/windows-ci.yml/badge.svg)](https://github.com/EricDasha/MouseControlLayer/actions/workflows/windows-ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/EricDasha/MouseControlLayer?color=2ea44f&label=release)](https://github.com/EricDasha/MouseControlLayer/releases/latest)
+[![License](https://img.shields.io/github/license/EricDasha/MouseControlLayer)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%2B-0078d4?logo=windows)]
 
-它适合这些场景：
+</div>
 
-- 需要把鼠标固定到屏幕中心或窗口中心
-- 需要用热键切换连点状态
-- 需要给鼠标侧键、键盘按键绑定一组简单动作
-- 需要针对不同窗口使用不同规则
+Windows 鼠标控制层工具，支持鼠标锁定、自动连点、热键与简单宏，并提供可选的 RP2040 硬件 HID 输入后端，用于绕过部分游戏对模拟输入的直接过滤。
 
-它不是驱动级输入工具，也不是反作弊绕过工具。
+- [最新 Release<img src="https://img.shields.io/github/v/release/EricDasha/MouseControlLayer?color=green" />](https://github.com/EricDasha/MouseControlLayer/releases/latest)
+- [宏配置示例](examples/mouse-macros/zh-Hans/README.md)
+- [反馈问题](https://github.com/EricDasha/MouseControlLayer/issues)
 
-如果目标程序不接受 Windows API / SendInput 模拟输入，那么这个项目也无法保证生效。
+## Release 自动构建
 
-## 功能
+推送 `v*` SemVer tag 后，GitHub Actions 会自动构建并发布 Release：
 
-### 鼠标锁定
+```bash
+git tag v1.2.1
+git push origin v1.2.1
+```
 
-可以把鼠标锁定到指定位置，例如：
+每个 Release 包含：
 
-- 屏幕中心
-- 主显示器中心
-- 当前窗口中心
-- 自定义位置
+- `MCL-<version>-windows-x64.zip`：PyInstaller 打包的 Windows x64 可执行文件。
+- `MCL-<version>-windows-x64.zip.sha256`：Release 产物的 SHA-256 校验值。
 
-适合需要固定鼠标位置的窗口或游戏场景。
+也可在 GitHub Actions 的 `Release` workflow 中手动输入一个已存在的 tag 重新构建。
 
-### 自动点击
+## 🚀 功能
 
-支持通过热键启用 / 停止自动点击，也可以设置为按住某个按键时持续点击。连点过程中还可按住一个「交换」来源（快捷键或侧键）把连点按钮在左键与右键之间互换，适合一边打一边切换左右键连点的场景。连点方案可在「更多」中导入、导出、删除或清空；切换方案前若有未保存改动，会询问是否保存。
-
-连点和宏的鼠标点击现在都通过统一输入链按“按下 → 保持 → 松开”分开发送，避免 down/up 落在同一个 `SendInput` 批次而被按帧读取输入的游戏漏掉。**Mouse down hold (ms)** 设为 `0` 时使用自动 50% 占空比并限制在 `8` ~ `50ms`；因此点击间隔为 `100ms` 时，会按下 `50ms`、松开约 `50ms`，更接近按键精灵的完整点击周期。蓄力/松开发射武器可显式填写更长的按住时间。
-
-常见用途包括：
-
-- 长按触发连点
-- 快捷键切换连点状态
-- 调整点击间隔
-
-### 简单宏
-
-可以把鼠标或键盘输入组合成一组动作，例如：
-
-- 点击鼠标，也可设置点击保持时间
-- 按下 / 松开键盘按键
-- 移动鼠标、相对移动鼠标、滚轮
-- 延迟指定时间
-- 按顺序执行一组输入
-- 重复执行动作块
-
-宏功能主要面向简单、可控的输入流程，不是复杂脚本引擎。
-
-### 窗口规则
-
-可以为不同窗口设置不同规则，让锁定、连点或宏只在指定程序中生效。
-
-### 其它功能
-
-- 系统托盘运行
-- 开机自启
-- 深色 / 浅色主题
-- 多语言界面
-- 多显示器支持
+- **鼠标锁定**：虚拟屏幕中心、主显示器中心、当前窗口中心或自定义坐标
+- **自动连点**：切换启动、按住键盘启动、按住鼠标键启动；按住交换键可左右互换连点按钮；多方案独立保存
+- **简单宏**：鼠标点击/按下/松开、键盘按键、延迟、循环、移动和滚轮，可界面拼装或加载外部 JSON
+- **窗口规则**：按进程或窗口生效，支持前台切换时自动锁定/解锁
+- **输入后端**：`SendInput` 系（原生/Python）、`window-message`、以及 RP2040 硬件 HID（见下）
+- **日常使用**：系统托盘、全局热键、开机启动、深浅主题、多语言
 
 ## 系统要求
 
 - Windows 10+
 - Python 3.9+
-- 依赖项：见 `requirements.txt`
+- 依赖见 `requirements.txt`
 
-安装依赖：
+安装依赖 + 运行：
+
 ```bash
 python -m pip install -r requirements.txt
-```
-
-运行：
-```bash
 python mouse_center_lock_gui.py
 ```
 
 测试：
+
 ```bash
 python -m unittest discover tests
 ```
 
 ## 构建（PyInstaller）
 
-创建虚拟环境（推荐）并构建窗口化 exe：
 ```bash
 python build.py
 ```
-或使用 PyInstaller 直接构建：
+或直接：
+
 ```bash
-pyinstaller --noconfirm --clean MCL.spec
+python build.py --no-archive
 ```
-exe 文件将位于 `dist/MouseControlLayer.exe`。
+
+产物位于 `dist/MouseControlLayer.exe`、`release/MCL-<version>-windows-x64.zip`。
 
 打包脚本选项：
+
 - `python build.py` — 完整构建（清理 + 测试 + 打包）
 - `python build.py --skip-test` — 跳过单元测试
 - `python build.py --dev` — 开发构建（含调试信息）
 - `python build.py --clean-only` — 仅清理构建产物
 
-如需恢复默认设置，请删除本地 `Mconfig.json`，程序会回退读取 `Mconfig.example.json`。如果程序目录中仍有旧版 `config.json`，新版本也会兼容读取。
+如需恢复默认设置，删除本地 `Mconfig.json`，程序回退读取 `Mconfig.example.json`；旧版 `config.json` 仍兼容读取。
 
-## 宏配置
+## 📚 主要实现方法
 
-宏支持「界面拼装」和「外部 JSON 配置文件」两种方式。完整写法、示例文件、鼠标键名与键盘 `key` 名称见：
+### 输入后端
 
-- [宏示例与配置说明](examples/mouse-macros/zh-Hans/README.md)
+全部输入通过统一的「按下 → 保持 → 松开」链路分开发送，避免 down/up 落在同一个 `SendInput` 批次而被按帧读取输入的程序漏掉。`Mouse down hold (ms)` 设为 `0` 时使用自动 50% 占空比并限制在 8–50ms。
 
-后端阶段、fallback 策略与非目标见：[输入后端路线图](docs/backend-roadmap.md)。
+| 后端 | 说明 |
+|---|---|
+| `native-sendinput` | 默认，使用打包的 Rust DLL 发送事件（scan-code / Unicode） |
+| `python-sendinput` | Python/ctypes SendInput 保底路径 |
+| `window-message` | 向当前前台窗口消息链发送输入 |
+| `virtual-hid` / `hardware-hid` | 预留接口，尚无可用驱动 |
+| `serial-hid` | RP2040 硬件 HID，经 USB CDC 串口通信（需另购开发板） |
+
+### 硬件 HID（RP2040 真鼠标）
+
+`SendInput` 事件自带系统注入标记，只读 Raw Input / 驱动层输入的程序会直接丢弃。`serial-hid` 后端绕过这一点：RP2040 开发板经 USB 枚举成 **HID 鼠标**，MCL 串口发命令，板子上报 HID 事件，目标程序视为物理鼠标。
+
+准备与烧录：
+
+1. 购买 `RP2040-Zero` 裸板（Type-C，约 8–15 元）与一根可传数据的 Type-C→USB-A 线。
+2. 按住 `BOOTSEL` 插线 → 弹出 `RPI-RP2` U 盘 → 将 `rp2040/firmware/` 的 `.uf2` 拖入。
+3. `CIRCUITPY` 出现后，将 `rp2040/circuitpython/` 的 `boot.py`、`code.py`、`lib/` 拷入根目录，拔插一次。
+4. 在「高级」页将连点方案后端切至 `串口 HID（RP2040 硬件）`。
+
+板子拔插 COM 口号可能变化，MCL 按 VID/PID 自动识别，不依赖固定端口。完整接线、协议与验机清单见 [docs/hardware-hid-setup.md](docs/hardware-hid-setup.md)。C 固件（TinyUSB）源码在 `rp2040/src/`，需 Pico SDK 编译。
 
 ## 已知限制
 
-MouseControlLayer 主要依赖 Windows API / SendInput 实现输入模拟，不属于驱动层输入。
+MCL 是用户态输入工具（`SendInput`、窗口消息、全局 Hook），不是驱动。以下场景可能无法接收模拟输入：
 
-因此在以下场景中可能无法正常工作：
+- 以更高管理员权限运行的窗口
+- 只读 Raw Input 或驱动层输入的程序
+- 主动过滤模拟输入的游戏或反作弊环境
+- 对前台焦点、按下时长或帧采样时机要求严格的程序
 
-- 管理员权限窗口
-- 使用 Raw Input 的游戏
-- 带有反作弊保护的游戏
-- 主动过滤模拟输入的软件
-- 对前台窗口和输入焦点要求较严格的程序
+排查顺序：目标程序与 MCL 权限是否一致 → 连点按住时长是否过短 → 当前方案选择的后端。仍无法工作时，到 [Issues](https://github.com/EricDasha/MouseControlLayer/issues) 附上目标程序、配置和日志。
 
-这些限制来自 Windows 输入机制和目标程序本身，不一定是项目 bug。
+## 相关文档
 
-## 输入后端
+- [更新记录](CHANGELOG.md)
+- [输入后端路线图](docs/backend-roadmap.md)
+- [硬件 HID 接线/协议/验机](docs/hardware-hid-setup.md)
+- [鼠标宏配置与示例](examples/mouse-macros/zh-Hans/README.md)
 
-项目目前提供多个输入后端，用于在不同场景下尽量提高兼容性。
-宏输出后端默认是 `auto`，可在高级设置里手动选择。连点器也有独立后端选项，并按连点方案保存；如果目标程序无视瞬时点击，可先尝试 `native-sendinput` 并给连点器设置 8-20ms 的「鼠标按住时长」，再尝试 `window-message`。
-
-| 后端 | 状态 | 说明 |
-|---|---|---|
-| `native-sendinput` | 默认 | 基于 Rust DLL，优先使用 scan code / Unicode 输入 |
-| `python-sendinput` | 兜底 | Python 实现的 SendInput 路径，兼容性较保守 |
-| `window-message` | 兼容 | 向前台窗口消息链发送输入消息 |
-| `virtual-hid` | 预留 | 为后续虚拟 HID / 驱动输入预留 |
-| `hardware-hid` | 预留 | 为外部硬件输入模式预留 |
-| `serial-hid` | 可用（需硬件） | RP2040 真硬件 HID，见下节 |
-
-这些后端不能保证绕过游戏、反作弊或系统权限限制。
-
-## 进阶玩法：硬件 HID（RP2040 当鼠标）
-
-有些游戏不吃 `SendInput`——它自带"这是模拟输入"的标记，只读原始输入 / 驱动层输入的程序会直接扔掉。`serial-hid` 后端换了一条路：一块 10 块钱的 RP2040 开发板插 USB 后**就是一个真鼠标**，MCL 从串口发指令，板子用鼠标的"身份"上报动作。目标程序眼里这就是个物理鼠标，分不出来。
-
-想试的话，四步：
-
-1. **买**：`RP2040-Zero` 裸板（Type-C 口，约 8–15 元）+ 一根能传数据的 Type-C→USB-A 线。别买带壳的成品（BOOTSEL 被锁，进不了烧录模式），Leonardo / ESP32 也别买。
-2. **烧录**：按住板上的 `BOOTSEL` 插线 → 电脑弹出一个叫 `RPI-RP2` 的 U 盘 → 把 `rp2040/firmware/` 里的 `.uf2` 拖进去。
-3. **上板**：弹出 `CIRCUITPY` U 盘后，把 `rp2040/circuitpython/` 下的 `boot.py`、`code.py`、`lib/` 文件夹拷到它根目录 → 拔了重插一次。
-4. **用**：在"高级"页把连点方案后端切到 `串口 HID（RP2040 硬件）`。板子拔了再插也能用（COM 口号可能变，MCL 是按 VID/PID 自动找的，不认号）。
-
-详细的接线、协议和验机清单在 [docs/hardware-hid-setup.md](docs/hardware-hid-setup.md)。提醒一句：点得再"真"，节奏太固定还是可能被服务器端统计，间隔里加点随机抖动更稳。
-
-## 项目结构
-
-- `mouse_center_lock_gui.py` – GUI 应用（PySide6）
-- `win_api.py` – Windows API 封装模块
-- `widgets.py` – 自定义 UI 组件（快捷键捕获、进程选择器）
-- `services/` – 运行期服务（连点器、锁定状态机、宏执行链）
-- `ui/pages/` – 简单 / 高级页面构建模块
-- `tests/` – 最小单元测试集
-- `i18n/` – 语言文件
-- `assets/` – 图标和资源
-- `Mconfig.example.json` – 可提交的默认配置模板；运行时 `Mconfig.json` 仅作本地配置（兼容读取旧版 `config.json`）
-
-## 更新日志
-
-完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
-
-## 许可证
+## 📜 许可证
 
 [GPL-3.0](LICENSE)
