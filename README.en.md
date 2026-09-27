@@ -4,112 +4,126 @@
 
 # MouseControlLayer
 
-MouseControlLayer is a Windows mouse / keyboard control utility for cursor locking, auto clicking, and simple macro actions.
+<div align="center">
 
-It started as a small tool for locking the cursor near the screen center, then grew into a practical control layer with click automation, hotkeys, window rules, and macro presets.
+[![Windows CI](https://github.com/EricDasha/MouseControlLayer/actions/workflows/windows-ci.yml/badge.svg)](https://github.com/EricDasha/MouseControlLayer/actions/workflows/windows-ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/EricDasha/MouseControlLayer?color=2ea44f&label=release)](https://github.com/EricDasha/MouseControlLayer/releases/latest)
+[![License](https://img.shields.io/github/license/EricDasha/MouseControlLayer)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%2B-0078d4?logo=windows)]
 
-Good for:
+</div>
 
-- locking the cursor to the screen or window center
-- toggling auto clicker states with hotkeys
-- binding simple action sequences to mouse side buttons or keyboard keys
-- applying behavior only to selected windows
+A Windows mouse/keyboard control layer for cursor locking, auto clicking, hotkeys, and simple macros. An optional RP2040 hardware HID input backend is included for programs that drop injected `SendInput` events.
 
-## Features
+- [Latest Release<img src="https://img.shields.io/github/v/release/EricDasha/MouseControlLayer?color=green" />](https://github.com/EricDasha/MouseControlLayer/releases/latest)
+- [Macro examples](examples/mouse-macros/en/README.md)
+- [Issues](https://github.com/EricDasha/MouseControlLayer/issues)
 
-### Mouse locking
+## Release / Auto-build
 
-Lock the cursor to the virtual screen center, primary display center, current window center, or a custom position.
+Pushing a `v*` SemVer tag triggers a GitHub Actions release build:
 
-### Auto clicker profiles
+```bash
+git tag v1.2.1
+git push origin v1.2.1
+```
 
-Supports toggle/hold triggers, click interval, process blacklist, startup sound, click hold duration, an optional "swap click button" source (a shortcut or mouse side button held to swap the clicked button between left and right while the clicker runs), and multiple profiles. The **More** menu can import, export, delete, or clear saved profiles. If a profile has unsaved edits, switching profiles asks whether to save them.
+Each release contains:
 
-Clicker and macro mouse clicks now share a down → hold → up route instead of placing down/up in one `SendInput` batch. With **Mouse down hold (ms)** set to `0`, the clicker uses an automatic 50% duty cycle clamped to `8` ~ `50ms`; a `100ms` click interval therefore becomes roughly `50ms` down and `50ms` released, closer to a full Key Wizard-style click cycle. Use an explicit longer hold for charge-on-release weapons.
+- `MCL-<version>-windows-x64.zip`: PyInstaller-built Windows x64 executable.
+- `MCL-<version>-windows-x64.zip.sha256`: SHA-256 checksum.
 
-### Simple macros
+You can also re-run the `Release` workflow manually with an existing tag.
 
-Build ordered input sequences: mouse clicks with optional hold duration, mouse move/relative move/scroll, key down/up, delays, repeats, hotkeys, and text. Macros include a default `F12` panic stop key to force-stop running/toggled actions and release held outputs.
+## 🚀 Features
 
-### Window rules
+- **Cursor locking**: virtual screen center, primary display center, current window center, or custom position
+- **Auto clicker**: toggle, hold-key, or hold-mouse triggers; optional left/right swap source; per-profile settings
+- **Simple macros**: mouse click/down/up, keys, delays, loops, movement, scroll — built in UI or loaded from JSON
+- **Window rules**: apply behavior only to selected processes/windows, auto lock/unlock on foreground switch
+- **Input backends**: `SendInput` (native/Python), `window-message`, and RP2040 hardware HID (below)
+- **Daily use**: system tray, global hotkeys, launch on startup, light/dark theme, multilingual UI
 
-Apply locking, clicker, or macro behavior only when matching windows are active.
+## How to Dev
 
-### Other features
-
-- system tray operation
-- launch on startup
-- dark / light theme
-- multilingual UI
-- multi-monitor support
-
-## Requirements
+### env
 
 - Windows 10+
 - Python 3.9+
-- Dependencies: `requirements.txt`
+
+### dev
 
 ```bash
 python -m pip install -r requirements.txt
 python mouse_center_lock_gui.py
-python -m unittest discover tests
 ```
 
-## Build (PyInstaller)
+### test
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+### build
 
 ```bash
 python build.py
 ```
 
-The exe is created at `dist/MouseControlLayer.exe`. Local release archives are created under `release/`, with `MouseControlLayer.exe` inside the zip.
+Artifacts:
 
-Common options:
+```text
+dist/MouseControlLayer.exe
+release/MCL-<version>-windows-x64.zip
+```
 
-- `python build.py` — full build: clean + tests + package + release zip
-- `python build.py --skip-test` — skip unit tests
-- `python build.py --no-archive` — skip local release zip
-- `python build.py --dev` — development build
-- `python build.py --clean-only` — clean only
+Options: `--skip-test`, `--dev`, `--clean-only`, `--no-archive`.
 
-## Mouse macro configuration
+## 📚 Implementation notes
 
-Mouse macros support both the UI builder and external JSON files.
+### Input backends
 
-- [Mouse macro examples and configuration reference](examples/mouse-macros/en/README.md)
-- [Input Backend Roadmap](docs/backend-roadmap.md)
+All clicks share a down → hold → up route instead of placing down/up in one `SendInput` batch, so frame-polling games don't miss clicks. With `Mouse down hold (ms)` = `0`, the clicker uses an automatic 50% duty cycle clamped to 8–50ms.
 
-## Known limitations
+| Backend | Notes |
+|---|---|
+| `native-sendinput` | default; bundled Rust DLL (scan-code / Unicode) |
+| `python-sendinput` | Python/ctypes SendInput fallback |
+| `window-message` | posts to the foreground window message chain |
+| `virtual-hid` / `hardware-hid` | reserved, no driver yet |
+| `serial-hid` | RP2040 hardware HID over USB CDC (needs a dev board) |
 
-MouseControlLayer mainly uses Windows API / SendInput. It is not driver-level input. Elevated windows, Raw Input games, anti-cheat protected games, or apps that filter simulated input may not work.
+### Hardware HID (RP2040)
 
-## Input backends
+`SendInput` events carry an injected-input marker that Raw Input-only programs drop. `serial-hid` takes another path: an RP2040 board enumerates as a **real HID mouse**, MCL sends commands over serial, and the board emits HID events the target sees as a physical mouse.
 
-Macro output defaults to `auto` and can be changed in Advanced Settings. Auto clicker has its own per-profile backend selector; if a target ignores instant clicks, try `native-sendinput` with an 8-20ms mouse hold duration, then try `window-message`.
+Setup:
 
-| Backend | Status | Notes |
-|---|---|---|
-| `native-sendinput` | default | Rust DLL backend, scan-code / Unicode first |
-| `python-sendinput` | fallback | Python SendInput path |
-| `window-message` | compatible | sends messages to the foreground window chain |
-| `virtual-hid` | reserved | placeholder for future virtual HID / driver path |
-| `hardware-hid` | reserved | placeholder for external hardware mode |
+1. Buy an `RP2040-Zero` bare board (Type-C, ~$1.5–2.5) and a data-capable Type-C→USB-A cable.
+2. Hold `BOOTSEL` while plugging in → `RPI-RP2` drive appears → drag in the `.uf2` from `rp2040/firmware/`.
+3. When `CIRCUITPY` appears, copy `boot.py`, `code.py`, `lib/` from `rp2040/circuitpython/` to its root, then replug.
+4. In the Advanced page, set the clicker profile backend to `Serial HID (RP2040 hardware)`.
 
-## Project layout
+The COM port may change across replugs; MCL finds the board by VID/PID, not by port. Full wiring, protocol, and verification checklist: [docs/hardware-hid-setup.md](docs/hardware-hid-setup.md). C firmware (TinyUSB) sources are in `rp2040/src/` and need the Pico SDK.
 
-- `mouse_center_lock_gui.py` – GUI app (PySide6)
-- `win_api.py` – Windows API wrapper
-- `widgets.py` – custom UI widgets
-- `services/` – runtime services
-- `ui/pages/` – Simple / Advanced page builders
-- `tests/` – unit tests
-- `i18n/` – language files
-- `examples/mouse-macros/` – macro examples
-- `Mconfig.example.json` – default template; runtime `Mconfig.json` is local-only
+## Compatibility
 
-## Changelog
+MCL is a user-mode input tool (`SendInput`, window messages, global hooks), not a driver. Input may be dropped by:
 
-See [CHANGELOG.md](CHANGELOG.md).
+- windows running at higher integrity (elevated)
+- Raw Input / driver-level input readers
+- games/anti-cheat that filter injected input
+- targets strict about focus, hold duration, or frame sampling
 
-## License
+Check order: permission level match → click hold too short → backend selection. If it still fails, open an [issue](https://github.com/EricDasha/MouseControlLayer/issues) with the target program, config, and log.
+
+## Docs
+
+- [Changelog](CHANGELOG.md)
+- [Input backend roadmap](docs/backend-roadmap.md)
+- [Hardware HID wiring/protocol/verification](docs/hardware-hid-setup.md)
+- [Mouse macro examples & reference](examples/mouse-macros/en/README.md)
+
+## 📜 License
 
 [GPL-3.0](LICENSE)
