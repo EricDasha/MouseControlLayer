@@ -40,6 +40,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Validate version scheme
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          tag="${{ github.event.inputs.tag_name }}"
+          pre="${{ github.event.inputs.prerelease }}"
+          if [[ "$pre" == "true" ]]; then
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$ ]]; then
+              echo "::error::测试版标签必须形如 v1.3.0-pre.1"; exit 1
+            fi
+          else
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::正式版标签必须形如 v1.3.0"; exit 1
+            fi
+          fi
+          source_version=$(sed -n 's/^### v\([0-9][0-9.]*\).*/\1/p' README.md | head -n 1)
+          case "$tag" in
+            "v${source_version}"|"v${source_version}-pre."*) ;;
+            *)
+              echo "::error::标签 $tag 与源码版本 $source_version 不一致，请先更新 README 与 MCL_VERSION"
+              exit 1
+              ;;
+          esac
+
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
@@ -185,8 +209,8 @@ jobs:
               "--title", "$env:RELEASE_NAME",
               "--notes-file", "$notesPath"
             )
-            if ($env:IS_DRAFT -eq "true") { $editArgs += "--draft" }
-            if ($env:IS_PRERELEASE -eq "true") { $editArgs += "--prerelease" }
+            if ($env:IS_DRAFT -eq "true") { $editArgs += "--draft" } else { $editArgs += "--draft=false" }
+            if ($env:IS_PRERELEASE -eq "true") { $editArgs += "--prerelease" } else { $editArgs += "--prerelease=false" }
             gh @editArgs
             gh release upload "$env:TAG_NAME" "$env:ZIP_PATH" "$env:CHECKSUM_PATH" --clobber
           }

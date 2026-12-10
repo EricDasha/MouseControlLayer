@@ -13,6 +13,7 @@
   "hotkey.lock": "Lock",
   "hotkey.unlock": "Unlock",
   "hotkey.toggle": "Toggle",
+  "hotkey.toggleHint": "One key switches between locked and unlocked.",
   "hotkey.hint": "Use Ctrl/Alt (and Shift) with letters/numbers/F-keys",
   "hotkey.capture.hint": "Press keys...",
   "hotkey.capture.click": "Click to set...",

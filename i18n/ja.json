@@ -13,6 +13,7 @@
   "hotkey.lock": "ロック",
   "hotkey.unlock": "ロック解除",
   "hotkey.toggle": "切り替え",
+  "hotkey.toggleHint": "1 つのキーでロックとロック解除を切り替えます。",
   "hotkey.hint": "Ctrl/Alt とアルファベット/数字/Fキーの組み合わせを推奨",
   "hotkey.capture.hint": "キーを押してください...",
   "hotkey.capture.click": "クリックして設定...",

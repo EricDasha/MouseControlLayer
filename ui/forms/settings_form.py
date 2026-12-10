@@ -139,6 +139,17 @@ def load_mouse_macro_rule_into_form(window, rule: Dict[str, Any]) -> None:
         window._sync_mouse_macro_controls()
 
 
+def _read_hotkey_spec(window, name: str) -> Dict[str, Any]:
+    """Read a hotkey from its capture widget, or keep the stored value if the UI hides it."""
+    capture = getattr(window, f"{name}HotkeyCapture", None)
+    if capture is not None:
+        return capture.get_hotkey()
+    settings_data = getattr(getattr(window, "settings", None), "data", None)
+    hotkeys = settings_data.get("hotkeys", {}) if isinstance(settings_data, dict) else {}
+    current = hotkeys.get(name, {}) if isinstance(hotkeys, dict) else {}
+    return dict(current) if isinstance(current, dict) else {}
+
+
 def collect_general_settings_form_data(window) -> Dict[str, Any]:
     """Build a settings payload from the non-clicker controls."""
     existing_binding = getattr(getattr(window, "settings", None), "data", {}).get("profileListBinding", {})
@@ -163,9 +174,9 @@ def collect_general_settings_form_data(window) -> Dict[str, Any]:
         }
     return {
         "hotkeys": {
-            "lock": window.lockHotkeyCapture.get_hotkey(),
-            "unlock": window.unlockHotkeyCapture.get_hotkey(),
-            "toggle": window.toggleHotkeyCapture.get_hotkey(),
+            "lock": _read_hotkey_spec(window, "lock"),
+            "unlock": _read_hotkey_spec(window, "unlock"),
+            "toggle": _read_hotkey_spec(window, "toggle"),
         },
         "recenter": {
             "enabled": window.recenterCheck.isChecked(),

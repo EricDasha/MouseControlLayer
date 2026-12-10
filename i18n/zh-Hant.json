@@ -13,6 +13,7 @@
   "hotkey.lock": "鎖定",
   "hotkey.unlock": "解鎖",
   "hotkey.toggle": "切換",
+  "hotkey.toggleHint": "一個按鍵在鎖定與解鎖之間切換。",
   "hotkey.hint": "建議僅使用字母/數字/F鍵與 Ctrl/Alt 組合",
   "hotkey.capture.hint": "按下按鍵...",
   "hotkey.capture.click": "點擊設定...",

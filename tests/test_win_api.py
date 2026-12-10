@@ -14,6 +14,27 @@ class WinApiTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("Duplicates another app hotkey setting", errors[0])
 
+    def test_register_hotkeys_skips_lock_and_unlock(self):
+        settings = {
+            "hotkeys": {
+                "lock": {"modCtrl": False, "modAlt": False, "modShift": False, "modWin": False, "key": "F9"},
+                "unlock": {"modCtrl": False, "modAlt": False, "modShift": False, "modWin": False, "key": "F10"},
+                "toggle": {"modCtrl": False, "modAlt": False, "modShift": False, "modWin": False, "key": "F1"},
+            },
+        }
+        registered = []
+
+        def fake_register(hotkey_id, mod_flags, vk):
+            registered.append(hotkey_id)
+            return True, None
+
+        with mock.patch.object(win_api, "try_register_hotkey", side_effect=fake_register):
+            success, errors = win_api.register_hotkeys(settings)
+
+        self.assertTrue(success)
+        self.assertEqual(errors, [])
+        self.assertEqual(registered, [win_api.HOTKEY_ID_TOGGLE])
+
     def test_get_startup_command_points_to_gui_entry_when_not_frozen(self):
         with mock.patch.object(win_api.sys, "frozen", False, create=True):
             command = win_api.get_startup_command()

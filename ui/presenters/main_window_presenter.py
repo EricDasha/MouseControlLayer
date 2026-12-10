@@ -196,8 +196,6 @@ def build_simple_info_text(
     config_parts.append(clicker_text)
 
     hotkey_parts = []
-    hotkey_parts.append(f"{i18n.t('hotkey.lock', 'Lock')}: {format_hotkey_display(hotkeys.get('lock', {}))}")
-    hotkey_parts.append(f"{i18n.t('hotkey.unlock', 'Unlock')}: {format_hotkey_display(hotkeys.get('unlock', {}))}")
     hotkey_parts.append(f"{i18n.t('hotkey.toggle', 'Toggle')}: {format_hotkey_display(hotkeys.get('toggle', {}))}")
     triggers = clicker.get("triggers", {})
     trigger_mode = triggers.get("mode", "toggle")
@@ -221,13 +219,11 @@ def build_simple_info_text(
 
 def build_toggle_button_text(i18n, *, locked: bool, hotkeys: Dict[str, Any]) -> str:
     """Build the lock toggle button text."""
-    if locked:
-        text = i18n.t("btn.unlock", "Unlock")
-        keys = f"({format_hotkey_display(hotkeys['unlock'])} / {format_hotkey_display(hotkeys['toggle'])})"
-    else:
-        text = i18n.t("btn.lock", "Lock to center")
-        keys = f"({format_hotkey_display(hotkeys['lock'])} / {format_hotkey_display(hotkeys['toggle'])})"
-    return f"{text} {keys}"
+    text = i18n.t("btn.unlock", "Unlock") if locked else i18n.t("btn.lock", "Lock to center")
+    toggle_key = format_hotkey_display(hotkeys.get("toggle", {}))
+    if not toggle_key or toggle_key == "?":
+        return text
+    return f"{text} ({toggle_key})"
 
 
 def build_clicker_button_presentation(i18n, *, clicker: Dict[str, Any], clicker_running: bool) -> Tuple[str, bool]:

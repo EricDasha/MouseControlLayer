@@ -71,6 +71,8 @@ class MainWindowPresenterTests(unittest.TestCase):
         self.assertIn("100ms", config_text)
         self.assertIn("Running: On", config_text)
         self.assertIn("x1", hotkeys_text)
+        self.assertNotIn("F9", hotkeys_text)
+        self.assertNotIn("F10", hotkeys_text)
 
     def test_build_toggle_and_clicker_button_text(self):
         toggle_text = build_toggle_button_text(

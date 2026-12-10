@@ -857,30 +857,25 @@ def build_advanced_page(window) -> QtWidgets.QWidget:
     hotkey_grid = QtWidgets.QGridLayout()
     hotkey_grid.setSpacing(12)
 
-    hotkey_grid.addWidget(QtWidgets.QLabel(window.i18n.t("hotkey.lock", "Lock")), 0, 0)
-    window.lockHotkeyCapture = HotkeyCapture(i18n=window.i18n)
-    window.lockHotkeyCapture.set_hotkey(window.settings.data["hotkeys"]["lock"])
-    window.lockHotkeyCapture.hotkeyChanged.connect(lambda _cfg: window._schedule_live_apply())
-    hotkey_grid.addWidget(window.lockHotkeyCapture, 0, 1)
-
-    hotkey_grid.addWidget(QtWidgets.QLabel(window.i18n.t("hotkey.unlock", "Unlock")), 1, 0)
-    window.unlockHotkeyCapture = HotkeyCapture(i18n=window.i18n)
-    window.unlockHotkeyCapture.set_hotkey(window.settings.data["hotkeys"]["unlock"])
-    window.unlockHotkeyCapture.hotkeyChanged.connect(lambda _cfg: window._schedule_live_apply())
-    hotkey_grid.addWidget(window.unlockHotkeyCapture, 1, 1)
-
-    hotkey_grid.addWidget(QtWidgets.QLabel(window.i18n.t("hotkey.toggle", "Toggle")), 2, 0)
+    hotkey_grid.addWidget(QtWidgets.QLabel(window.i18n.t("hotkey.toggle", "Toggle")), 0, 0)
     window.toggleHotkeyCapture = HotkeyCapture(i18n=window.i18n)
     window.toggleHotkeyCapture.set_hotkey(window.settings.data["hotkeys"]["toggle"])
     window.toggleHotkeyCapture.hotkeyChanged.connect(lambda _cfg: window._schedule_live_apply())
-    hotkey_grid.addWidget(window.toggleHotkeyCapture, 2, 1)
+    hotkey_grid.addWidget(window.toggleHotkeyCapture, 0, 1)
+
+    toggle_hint = QtWidgets.QLabel(
+        window.i18n.t("hotkey.toggleHint", "One key switches between locked and unlocked.")
+    )
+    toggle_hint.setWordWrap(True)
+    toggle_hint.setStyleSheet("color: rgba(142, 142, 147, 0.95); font-size: 12px;")
+    hotkey_grid.addWidget(toggle_hint, 1, 0, 1, 2)
 
     hotkey_hint = QtWidgets.QLabel(
         window.i18n.t("clicker.hotkey.profileHint", "Auto clicker trigger keys are configured per clicker profile below.")
     )
     hotkey_hint.setWordWrap(True)
     hotkey_hint.setStyleSheet("color: rgba(142, 142, 147, 0.95); font-size: 12px;")
-    hotkey_grid.addWidget(hotkey_hint, 3, 0, 1, 2)
+    hotkey_grid.addWidget(hotkey_hint, 2, 0, 1, 2)
     layout.addLayout(hotkey_grid)
 
     layout.addWidget(create_section_label(window.i18n.t("section.settings", "Settings")))

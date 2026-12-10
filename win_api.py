@@ -787,9 +787,8 @@ def _build_hotkey_specs(settings_data: Dict[str, Any]) -> List[Tuple[int, Dict[s
         if active_triggers.get("mode", "toggle") == "toggle"
         else {"key": ""}
     )
+    # Lock and unlock are intentionally not bound: a single toggle hotkey covers both.
     return [
-        (HOTKEY_ID_LOCK, hk.get("lock", {})),
-        (HOTKEY_ID_UNLOCK, hk.get("unlock", {})),
         (HOTKEY_ID_TOGGLE, hk.get("toggle", {})),
         (HOTKEY_ID_CLICKER_TOGGLE, clicker_toggle_spec),
     ]

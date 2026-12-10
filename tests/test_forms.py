@@ -8,6 +8,7 @@ from ui.forms.settings_form import (
     apply_general_settings_form_data,
     collect_general_settings_form_data,
     _collect_mouse_macro_settings,
+    _read_hotkey_spec,
 )
 from ui.forms.clicker_profile_form import collect_clicker_profile_form_data
 
@@ -72,6 +73,18 @@ class _ListWidget:
 
 
 class SettingsFormTests(unittest.TestCase):
+    def test_read_hotkey_spec_keeps_hidden_lock_and_unlock_values(self):
+        window = types.SimpleNamespace(
+            settings=types.SimpleNamespace(
+                data={"hotkeys": {"lock": {"key": "F11"}, "unlock": {"key": "F12"}}}
+            )
+        )
+        self.assertEqual(_read_hotkey_spec(window, "lock"), {"key": "F11"})
+        self.assertEqual(_read_hotkey_spec(window, "unlock"), {"key": "F12"})
+        self.assertEqual(_read_hotkey_spec(window, "toggle"), {})
+        widget_window = types.SimpleNamespace(toggleHotkeyCapture=_HotkeyWidget({"key": "F1"}))
+        self.assertEqual(_read_hotkey_spec(widget_window, "toggle"), {"key": "F1"})
+
     def test_collect_and_apply_general_settings_form_data(self):
         window = types.SimpleNamespace(
             lockHotkeyCapture=_HotkeyWidget({"modCtrl": True, "modAlt": True, "modShift": False, "modWin": False, "key": "F9"}),

@@ -13,6 +13,7 @@
   "hotkey.lock": "잠금",
   "hotkey.unlock": "잠금 해제",
   "hotkey.toggle": "전환",
+  "hotkey.toggleHint": "하나의 키로 잠금과 잠금 해제를 전환합니다.",
   "hotkey.hint": "Ctrl/Alt와 문자/숫자/F키 조합 권장",
   "hotkey.capture.hint": "키를 누르세요...",
   "hotkey.capture.click": "클릭하여 설정...",

@@ -5,7 +5,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ui.pages.common import create_info_card
 
-MCL_VERSION = "1.2.2"
+MCL_VERSION = "1.3.0"
 
 
 def build_simple_page(window) -> QtWidgets.QWidget:
