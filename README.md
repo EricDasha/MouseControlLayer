@@ -124,6 +124,8 @@ MCL 是用户态输入工具（`SendInput`、窗口消息、全局 Hook），不
 - [更新记录](CHANGELOG.md)
 - [输入后端路线图](docs/backend-roadmap.md)
 - [硬件 HID 接线/协议/验机](docs/hardware-hid-setup.md)
+- [软件虚拟 HID 方案调研](docs/virtual-hid-research.md)
+- [发布流程（预发布 → 正式版）](docs/release-process.md)
 - [鼠标宏配置与示例](examples/mouse-macros/README.md)
 
 ## 版本历史
