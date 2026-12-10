@@ -78,6 +78,31 @@ WH_MOUSE_LL = 14
 HC_ACTION = 0
 LLMHF_INJECTED = 0x00000001
 LLKHF_INJECTED = 0x00000010
+
+# --- Hook API prototypes ---
+# ctypes.windll defaults every return value to a 32-bit C int. That truncates
+# 64-bit HMODULE/HHOOK values, so SetWindowsHookExW receives a bogus module
+# handle and fails with ERROR_MOD_NOT_FOUND (126). Declare the pointer-sized
+# signatures explicitly so low-level hooks can actually install.
+kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+user32.SetWindowsHookExW.restype = ctypes.c_void_p
+user32.SetWindowsHookExW.argtypes = [
+    ctypes.c_int,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+]
+user32.UnhookWindowsHookEx.restype = wintypes.BOOL
+user32.UnhookWindowsHookEx.argtypes = [ctypes.c_void_p]
+user32.CallNextHookEx.restype = ctypes.c_ssize_t
+user32.CallNextHookEx.argtypes = [
+    ctypes.c_void_p,
+    ctypes.c_int,
+    wintypes.WPARAM,
+    wintypes.LPARAM,
+]
+
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_SYSKEYDOWN = 0x0104
@@ -802,13 +827,23 @@ class GlobalInputListener:
     def start(self) -> bool:
         """Install global keyboard and mouse hooks."""
         module = kernel32.GetModuleHandleW(None)
+        keyboard_proc = ctypes.cast(self._keyboard_proc, ctypes.c_void_p)
+        mouse_proc = ctypes.cast(self._mouse_proc, ctypes.c_void_p)
         self._keyboard_hook = user32.SetWindowsHookExW(
-            WH_KEYBOARD_LL, self._keyboard_proc, module, 0
+            WH_KEYBOARD_LL, keyboard_proc, module, 0
         )
         self._mouse_hook = user32.SetWindowsHookExW(
-            WH_MOUSE_LL, self._mouse_proc, module, 0
+            WH_MOUSE_LL, mouse_proc, module, 0
         )
-        return bool(self._keyboard_hook and self._mouse_hook)
+        if not (self._keyboard_hook and self._mouse_hook):
+            log_message(
+                "GlobalInputListener: hook install failed "
+                f"error={kernel32.GetLastError()} keyboard={bool(self._keyboard_hook)} "
+                f"mouse={bool(self._mouse_hook)}"
+            )
+            self.stop()
+            return False
+        return True
 
     def stop(self) -> None:
         """Remove installed hooks."""
