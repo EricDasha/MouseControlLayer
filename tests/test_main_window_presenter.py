@@ -3,7 +3,10 @@ import tempfile
 import unittest
 
 from ui.main_window import MainWindow
+from unittest import mock
+
 from ui.presenters.main_window_presenter import (
+    build_board_status,
     build_clicker_button_presentation,
     build_simple_info_text,
     build_status_badge_presentation,
@@ -138,6 +141,47 @@ class MainWindowPresenterTests(unittest.TestCase):
         self.assertEqual(describe_clicker_swap_source(self.i18n, {"swapMode": "mouseButton", "swapMouseButton": "x2"}), "x2")
         self.assertEqual(describe_clicker_swap_source(self.i18n, {"swapMode": "off"}), "")
         self.assertEqual(describe_clicker_swap_source(self.i18n, {}), "")
+
+    def test_board_status_reports_connected_port(self):
+        with mock.patch(
+            "ui.presenters.main_window_presenter.input_backends.SERIAL_AVAILABLE", True
+        ), mock.patch(
+            "ui.presenters.main_window_presenter.input_backends.serial_port_name",
+            return_value="COM5",
+        ):
+            text, tone = build_board_status(self.i18n)
+        self.assertEqual(tone, "ok")
+        self.assertIn("COM5", text)
+
+    def test_board_status_reports_missing_device(self):
+        with mock.patch(
+            "ui.presenters.main_window_presenter.input_backends.SERIAL_AVAILABLE", True
+        ), mock.patch(
+            "ui.presenters.main_window_presenter.input_backends.serial_port_name",
+            return_value=None,
+        ):
+            _text, tone = build_board_status(self.i18n)
+        self.assertEqual(tone, "off")
+
+    def test_board_status_reports_missing_pyserial(self):
+        with mock.patch(
+            "ui.presenters.main_window_presenter.input_backends.SERIAL_AVAILABLE", False
+        ):
+            _text, tone = build_board_status(self.i18n)
+        self.assertEqual(tone, "warn")
+
+    def test_describe_swap_left_right_uses_the_left_or_right_key(self):
+        class _KeyI18n:
+            def t(self, key, fallback=""):
+                return key
+
+        self.assertEqual(
+            describe_clicker_swap_source(
+                _KeyI18n(),
+                {"swapMode": "mouseButton", "swapMouseButton": "leftRight"},
+            ),
+            "clicker.mouse.leftOrRight",
+        )
 
     def test_build_simple_info_text_lists_swap_source_when_configured(self):
         config_text, _ = build_simple_info_text(

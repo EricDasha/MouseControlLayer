@@ -114,6 +114,7 @@
   "clicker.mouse.x2": "サイドボタン X2（通常は進む）",
   "clicker.mouse.left": "左ボタン",
   "clicker.mouse.right": "右ボタン",
+  "clicker.mouse.leftOrRight": "左ボタンまたは右ボタン",
   "position.title": "ターゲット位置",
   "position.virtualCenter": "仮想画面の中央",
   "position.primaryCenter": "メイン画面の中央",
@@ -287,5 +288,8 @@
   "help.clickerInterval": "1 回のクリック開始から次のクリック開始までの時間です。100ms は毎秒最大約 10 クリック周期です。マウスを押し続ける時間もこの周期に含まれます。",
   "help.clickerHoldMs": "各クリックでボタンを押してから離すまでの時間です。0 の場合はクリック間隔の約 50% を自動使用し、8-50ms に制限します。短いクリックを認識しないゲームや、離した時に発射する武器では値を増やしてください。",
   "help.clickerTriggerMode": "Toggle はホットキーを押すたびに開始・停止します。Hold Key は指定キーを押している間だけ、Hold Mouse Button は指定したマウスボタンを押している間だけ動作します。",
-  "clicker.inputBackend": "クリッカーバックエンド"
+  "clicker.inputBackend": "クリッカーバックエンド",
+  "board.connected": "ボード: 接続済み ({port})",
+  "board.absent": "ボード: 未検出",
+  "board.pyserialMissing": "ボード: シリアル機能がありません"
 }

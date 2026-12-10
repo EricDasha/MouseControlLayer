@@ -103,7 +103,6 @@ def main() -> int:
         )
         return 0
 
-    _register_startup_hotkeys(settings, i18n)
     window = MainWindow(settings, i18n)
 
     try:
@@ -117,6 +116,7 @@ def main() -> int:
             f"{i18n.t('single_instance.server.failed', 'Failed to start the single-instance activation server.')}\n\n{exc}{log_path_suffix}",
         )
 
+    _register_startup_hotkeys(settings, i18n)
     _wire_hotkeys(app, window)
     window.show()
 

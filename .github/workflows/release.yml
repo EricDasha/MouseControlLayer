@@ -16,10 +16,10 @@ on:
         required: false
         default: ""
       prerelease:
-        description: "Mark as prerelease"
+        description: "Mark as prerelease (test builds should stay checked)"
         type: boolean
         required: false
-        default: false
+        default: true
       draft:
         description: "Create/update as draft"
         type: boolean
@@ -67,8 +67,34 @@ jobs:
         working-directory: rust/input_backend
         run: cargo check
 
+      - name: Build Rust input backend
+        working-directory: rust/input_backend
+        run: cargo build --release
+
       - name: Run tests and build executable
         run: python build.py --no-archive
+
+      - name: Verify packaged backend
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath "dist/MouseControlLayer.exe")) {
+            throw "Build output dist/MouseControlLayer.exe was not created."
+          }
+          if (-not (Test-Path -LiteralPath "native/mcl_input_backend.dll")) {
+            throw "Rust backend native/mcl_input_backend.dll was not created."
+          }
+          if (-not (Test-Path -LiteralPath "native/mcl_input_backend.version")) {
+            throw "Rust backend version marker was not created."
+          }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: MCL-windows-x64
+          path: |
+            dist/MouseControlLayer.exe
+            native/mcl_input_backend.version
+          if-no-files-found: error
 
       - name: Prepare release assets
         id: meta

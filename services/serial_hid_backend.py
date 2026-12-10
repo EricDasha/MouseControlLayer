@@ -144,28 +144,47 @@ class SerialHidBackend:
     def disconnect(self) -> None:
         self._conn.disconnect()
 
+    def _button_codes(self, button: str):
+        """Return (down, up) command codes, or None for unsupported buttons."""
+        codes = _BUTTON_MAP.get(str(button or "").lower())
+        if codes is None:
+            log_message(f"SerialHidBackend: button '{button}' is not supported by the firmware")
+        return codes
+
     def click_mouse(self, button: str = "left") -> bool:
-        down, up = _BUTTON_MAP.get(button.lower(), _BUTTON_MAP["left"])
+        codes = self._button_codes(button)
+        if codes is None:
+            return False
+        down, up = codes
         if not self.send(down):
             return False
         time.sleep(0.02)
         return self.send(up)
 
     def mouse_down(self, button: str = "left") -> bool:
-        down, _ = _BUTTON_MAP.get(button.lower(), _BUTTON_MAP["left"])
-        return self.send(down)
+        codes = self._button_codes(button)
+        if codes is None:
+            return False
+        return self.send(codes[0])
 
     def mouse_up(self, button: str = "left") -> bool:
-        _, up = _BUTTON_MAP.get(button.lower(), _BUTTON_MAP["left"])
-        return self.send(up)
+        codes = self._button_codes(button)
+        if codes is None:
+            return False
+        return self.send(codes[1])
 
     def mouse_move_relative(self, dx: int, dy: int) -> bool:
-        ok = True
-        if dx != 0:
-            ok = self.send(f"x{dx}") and ok
-        if dy != 0:
-            ok = self.send(f"y{dy}") and ok
-        return ok
+        # The firmware accepts a single -127..127 delta per line; split larger moves.
+        for command, delta in (("x", int(dx)), ("y", int(dy))):
+            remaining = delta
+            while remaining != 0:
+                step = max(-127, min(127, remaining))
+                if not self.send(f"{command}{step}"):
+                    return False
+                remaining -= step
+                if remaining:
+                    time.sleep(0.002)
+        return True
 
     def press_key(self, key: str) -> bool:
         """RP2040 HID backend only supports mouse; keys fall through."""

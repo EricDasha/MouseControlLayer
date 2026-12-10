@@ -8,6 +8,7 @@ instead of pretending to send input.
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass, asdict
 from typing import Any, Dict
 
@@ -210,3 +211,23 @@ def get_backend_status(name: str) -> BackendStatus:
 
 def all_backend_statuses() -> Dict[str, Dict[str, Any]]:
     return {name: backend.status().to_dict() for name, backend in _BACKENDS.items()}
+
+
+_SERIAL_PORT_CACHE: tuple[float, str | None] = (0.0, None)
+_SERIAL_PORT_CACHE_TTL_S = 2.0
+
+
+def serial_port_name() -> str | None:
+    """Return the RP2040 serial port, cached briefly to avoid constant enumeration."""
+    global _SERIAL_PORT_CACHE
+    if os.name != "nt" or not SERIAL_AVAILABLE:
+        return None
+    now = time.monotonic()
+    cached_at, cached_port = _SERIAL_PORT_CACHE
+    if now - cached_at < _SERIAL_PORT_CACHE_TTL_S:
+        return cached_port
+    from services.serial_hid_backend import find_device_port
+
+    port = find_device_port()
+    _SERIAL_PORT_CACHE = (now, port)
+    return port

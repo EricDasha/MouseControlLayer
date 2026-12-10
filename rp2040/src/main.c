@@ -49,11 +49,12 @@ static void process_command(const char *cmd) {
             dirty = true;
             break;
         case 'X': case 'x':
-            mouse_x = clamp127(cmd[1] ? atoi(cmd + 1) : 0);
+            // Accumulate deltas: multiple commands can arrive before one HID report.
+            mouse_x = clamp127((int) mouse_x + (cmd[1] ? atoi(cmd + 1) : 0));
             dirty = true;
             break;
         case 'Y': case 'y':
-            mouse_y = clamp127(cmd[1] ? atoi(cmd + 1) : 0);
+            mouse_y = clamp127((int) mouse_y + (cmd[1] ? atoi(cmd + 1) : 0));
             dirty = true;
             break;
         case 'S': case 's': {
@@ -72,6 +73,11 @@ static void cdc_reader_task(void) {
 
     if (!tud_cdc_connected()) {
         pos = 0;
+        // Never leave a button stuck down if the host disappears mid-press.
+        if (mouse_buttons != 0) {
+            mouse_buttons = 0;
+            dirty = true;
+        }
         return;
     }
     while (tud_cdc_available()) {

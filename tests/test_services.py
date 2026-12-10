@@ -1302,6 +1302,95 @@ class ServiceTests(unittest.TestCase):
         service.hold_state_timer.stop()
         service.clicker_timer.stop()
 
+    def test_clicker_service_swap_left_or_right_button_swaps_while_held(self):
+        profile = {
+            "enabled": True,
+            "button": "left",
+            "intervalMs": 25,
+            "sound": {"enabled": False, "preset": "systemAsterisk", "customFile": ""},
+            "triggers": {
+                "mode": "toggle",
+                "swapMode": "mouseButton",
+                "swapMouseButton": "leftRight",
+            },
+        }
+        click_mouse = mock.Mock()
+        service = ClickerService(
+            get_profile=lambda: profile,
+            on_state_changed=lambda: None,
+            on_notify_started=lambda _profile: None,
+            on_notify_stopped=lambda _profile: None,
+            click_mouse_func=click_mouse,
+            input_listener_factory=_FakeInputListener,
+        )
+
+        service.start(show_message=False, immediate_click=True)
+        click_mouse.assert_called_once_with("left")
+
+        service._on_global_input_event("mouse", "right", True)
+        service._click_once(profile)
+        click_mouse.assert_called_with("right")
+
+        service._on_global_input_event("mouse", "right", False)
+        service._click_once(profile)
+        click_mouse.assert_called_with("left")
+
+        # The left button is an equally valid swap source in pair mode.
+        service._on_global_input_event("mouse", "left", True)
+        service._click_once(profile)
+        click_mouse.assert_called_with("right")
+
+        service.hold_state_timer.stop()
+        service.clicker_timer.stop()
+
+    def test_clicker_service_ignores_self_generated_hardware_click_events(self):
+        class _HardwareInputService(_FakeInputService):
+            def uses_hardware_mouse(self):
+                return True
+
+        profile = {
+            "enabled": True,
+            "button": "left",
+            "intervalMs": 25,
+            "clickHoldMs": 10,
+            "sound": {"enabled": False, "preset": "systemAsterisk", "customFile": ""},
+            "triggers": {
+                "mode": "holdMouseButton",
+                "holdMouseButton": "left",
+                "swapMode": "off",
+            },
+        }
+        input_service = _HardwareInputService()
+        service = ClickerService(
+            get_profile=lambda: profile,
+            on_state_changed=lambda: None,
+            on_notify_started=lambda _profile: None,
+            on_notify_stopped=lambda _profile: None,
+            input_service=input_service,
+            input_listener_factory=_FakeInputListener,
+        )
+
+        # A user holding left starts the clicker; its own left pulses must not
+        # be mistaken for the user releasing the trigger.
+        service._on_global_input_event("mouse", "left", True)
+        self.assertTrue(service.is_running)
+        self.assertEqual(input_service.clicks, ["left:down"])
+
+        service._release_click_button()
+        self.assertEqual(input_service.clicks, ["left:down", "left:up"])
+
+        # Hook events for the pulse we just generated are consumed.
+        service._on_global_input_event("mouse", "left", True)
+        service._on_global_input_event("mouse", "left", False)
+        self.assertTrue(service.is_running)
+
+        # A real release still stops the clicker.
+        service._on_global_input_event("mouse", "left", False)
+        self.assertFalse(service.is_running)
+
+        service.hold_state_timer.stop()
+        service.clicker_timer.stop()
+
     def test_clicker_service_swap_keeps_middle_button_unaffected(self):
         profile = {
             "enabled": True,

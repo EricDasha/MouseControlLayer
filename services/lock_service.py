@@ -148,6 +148,10 @@ class LockService(QtCore.QObject):
 
     def _check_match(self, title: str, process: str, targets: List[str]) -> bool:
         """Check if current window matches any target by title or process name."""
+        if isinstance(targets, str):
+            targets = [targets]
+        elif not isinstance(targets, (list, tuple)):
+            targets = []
         title_lower = (title or "").lower()
         process_lower = (process or "").lower()
         process_stem = os.path.splitext(process_lower)[0]
@@ -215,7 +219,11 @@ class LockService(QtCore.QObject):
         settings = self._get_settings()
         recenter = settings.get("recenter", {})
         if self._locked and recenter.get("enabled", True):
-            interval = max(16, recenter.get("intervalMs", 250))
+            try:
+                interval = int(recenter.get("intervalMs", 250))
+            except (TypeError, ValueError):
+                interval = 250
+            interval = max(16, min(60000, interval))
             if self.recenter_timer.interval() != interval or not self.recenter_timer.isActive():
                 self.recenter_timer.start(interval)
         else:

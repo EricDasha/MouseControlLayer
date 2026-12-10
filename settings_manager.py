@@ -8,7 +8,7 @@ import json
 import uuid
 from typing import Any, Dict, List, Optional
 
-from app_logging import log_exception
+from app_logging import log_exception, log_message
 from app_paths import APP_DIR, RUN_DIR
 from services.input_backends import (
     BACKEND_NATIVE_SENDINPUT,
@@ -49,6 +49,12 @@ CLICKER_TRIGGER_MODES = {
 # shortcut or a mouse button is held, or disable the feature entirely.
 CLICKER_SWAP_MODES = ("off", "key", "mouseButton")
 DEFAULT_CLICKER_SWAP_MOUSE_BUTTON = "x1"
+# "leftRight" means either main button acts as the swap source.
+SWAP_MOUSE_BUTTON_ALIASES = {
+    "leftright": "leftRight",
+    "left_or_right": "leftRight",
+    "either": "leftRight",
+}
 
 DEFAULT_PROFILE_NAMES = {
     "en": "Default Profile",
@@ -137,6 +143,10 @@ class SettingsManager:
                 self.loaded_from_path = candidate
                 data = loaded
                 break
+            if candidate == CONFIG_PATH and os.path.exists(candidate):
+                log_message(
+                    f"Settings file could not be parsed and was skipped: {candidate}"
+                )
         if data is None:
             data = {}
 
@@ -147,31 +157,57 @@ class SettingsManager:
         """Ensure all required settings have default values."""
         self.data.setdefault("language", "zh-Hans")
         self.data.setdefault("theme", "dark")
-        self.data.setdefault("hotkeys", self.DEFAULT_HOTKEYS.copy())
+        raw_hotkeys = self.data.get("hotkeys")
+        if not isinstance(raw_hotkeys, dict):
+            raw_hotkeys = {}
+        hotkeys: Dict[str, Any] = {}
+        for key in ["lock", "unlock", "toggle"]:
+            spec = raw_hotkeys.get(key)
+            if not isinstance(spec, dict):
+                spec = {}
+            merged = deep_copy(self.DEFAULT_HOTKEYS[key])
+            for field in ["modCtrl", "modAlt", "modShift", "modWin", "key"]:
+                if field in spec:
+                    merged[field] = spec[field]
+            hotkeys[key] = merged
+        self.data["hotkeys"] = hotkeys
         self._ensure_clicker_profiles()
 
-        for key in ["lock", "unlock", "toggle"]:
-            if key not in self.data["hotkeys"]:
-                self.data["hotkeys"][key] = self.DEFAULT_HOTKEYS[key].copy()
-            else:
-                for field in ["modCtrl", "modAlt", "modShift", "modWin", "key"]:
-                    self.data["hotkeys"][key].setdefault(
-                        field,
-                        self.DEFAULT_HOTKEYS[key].get(field, False if field != "key" else ""),
-                    )
-
-        self.data.setdefault("recenter", {"enabled": True, "intervalMs": 250})
-        self.data.setdefault("position", {"mode": "virtualCenter", "customX": 0, "customY": 0})
-        window_specific = self.data.setdefault("windowSpecific", {})
+        recenter = self.data.get("recenter")
+        if not isinstance(recenter, dict):
+            recenter = {}
+        self.data["recenter"] = {
+            "enabled": bool(recenter.get("enabled", True)),
+            "intervalMs": bounded_int(recenter.get("intervalMs", 250), 250, 16, 60000),
+        }
+        position = self.data.get("position")
+        if not isinstance(position, dict):
+            position = {}
+        self.data["position"] = {
+            "mode": str(position.get("mode", "virtualCenter") or "virtualCenter"),
+            "customX": bounded_int(position.get("customX", 0), 0, -100000, 100000),
+            "customY": bounded_int(position.get("customY", 0), 0, -100000, 100000),
+        }
+        window_specific = self.data.get("windowSpecific")
+        if not isinstance(window_specific, dict):
+            window_specific = {}
         if "targetWindow" in window_specific and "targetWindows" not in window_specific:
             value = window_specific.pop("targetWindow")
             window_specific["targetWindows"] = [value] if value else []
 
         window_specific.setdefault("enabled", False)
-        window_specific.setdefault("targetWindows", [])
+        raw_targets = window_specific.get("targetWindows", [])
+        if isinstance(raw_targets, str):
+            raw_targets = [raw_targets]
+        elif not isinstance(raw_targets, list):
+            raw_targets = []
+        window_specific["targetWindows"] = [
+            str(item).strip() for item in raw_targets if str(item).strip()
+        ]
         window_specific.setdefault("targetWindowHandle", 0)
         window_specific.setdefault("autoLockOnWindowFocus", False)
         window_specific.setdefault("resumeAfterWindowSwitch", False)
+        self.data["windowSpecific"] = window_specific
         list_binding = self.data.setdefault("profileListBinding", {})
         if not isinstance(list_binding, dict):
             list_binding = {}
@@ -181,6 +217,13 @@ class SettingsManager:
         frozen_blacklist = list_binding.get("processBlacklist", [])
         if not isinstance(frozen_blacklist, list):
             frozen_blacklist = []
+        frozen_targets = frozen_window_specific.get(
+            "targetWindows", window_specific.get("targetWindows", [])
+        )
+        if isinstance(frozen_targets, str):
+            frozen_targets = [frozen_targets]
+        elif not isinstance(frozen_targets, list):
+            frozen_targets = []
         self.data["profileListBinding"] = {
             "followProfile": bool(list_binding.get("followProfile", True)),
             "processBlacklist": [
@@ -191,9 +234,7 @@ class SettingsManager:
             "windowSpecific": {
                 "enabled": bool(frozen_window_specific.get("enabled", window_specific.get("enabled", False))),
                 "targetWindows": [
-                    str(item).strip()
-                    for item in frozen_window_specific.get("targetWindows", window_specific.get("targetWindows", []))
-                    if str(item).strip()
+                    str(item).strip() for item in frozen_targets if str(item).strip()
                 ],
                 "targetWindowHandle": 0,
                 "autoLockOnWindowFocus": bool(
@@ -295,7 +336,7 @@ class SettingsManager:
         backend = str(source.get("inputBackend", "auto") or "auto").strip().lower()
         backend = INPUT_BACKEND_ALIASES.get(backend, backend)
         normalized["inputBackend"] = backend if backend in INPUT_BACKENDS else "auto"
-        normalized["intervalMs"] = max(1, int(source.get("intervalMs", 100)))
+        normalized["intervalMs"] = bounded_int(source.get("intervalMs", 100), 100, 1, 60000)
         normalized["clickHoldMs"] = bounded_int(
             source.get("clickHoldMs", base["clickHoldMs"]),
             base["clickHoldMs"],
@@ -333,12 +374,31 @@ class SettingsManager:
         normalized["triggers"]["swapKey"] = normalize_hotkey(
             triggers.get("swapKey", {}), self.DEFAULT_SWAP_KEY
         )
-        normalized["triggers"]["swapMouseButton"] = normalize_mouse_button(
-            triggers.get("swapMouseButton", DEFAULT_CLICKER_SWAP_MOUSE_BUTTON),
-            DEFAULT_CLICKER_SWAP_MOUSE_BUTTON,
+        swap_button_raw = str(
+            triggers.get("swapMouseButton", DEFAULT_CLICKER_SWAP_MOUSE_BUTTON) or ""
+        ).strip().lower()
+        normalized["triggers"]["swapMouseButton"] = SWAP_MOUSE_BUTTON_ALIASES.get(
+            swap_button_raw,
+            normalize_mouse_button(swap_button_raw, DEFAULT_CLICKER_SWAP_MOUSE_BUTTON),
         )
         feature_settings = source.get("featureSettings", {})
-        normalized["featureSettings"] = deep_copy(feature_settings) if isinstance(feature_settings, dict) else {}
+        normalized["featureSettings"] = self._normalize_feature_settings(feature_settings)
+        return normalized
+
+    def _normalize_feature_settings(self, feature_settings: Any) -> Dict[str, Any]:
+        """Normalize per-profile feature settings that runtime services read directly."""
+        if not isinstance(feature_settings, dict):
+            return {}
+        normalized = deep_copy(feature_settings)
+        recenter = normalized.get("recenter")
+        if isinstance(recenter, dict):
+            recenter["enabled"] = bool(recenter.get("enabled", True))
+            recenter["intervalMs"] = bounded_int(recenter.get("intervalMs", 250), 250, 16, 60000)
+        position = normalized.get("position")
+        if isinstance(position, dict):
+            position["mode"] = str(position.get("mode", "virtualCenter") or "virtualCenter")
+            position["customX"] = bounded_int(position.get("customX", 0), 0, -100000, 100000)
+            position["customY"] = bounded_int(position.get("customY", 0), 0, -100000, 100000)
         return normalized
 
 
@@ -377,8 +437,10 @@ class SettingsManager:
             ],
         }
 
-    def _normalize_macro_action(self, action: Dict[str, Any]) -> Dict[str, Any]:
-        """Normalize a macro action from config."""
+    def _normalize_macro_action(self, action: Dict[str, Any], depth: int = 0) -> Dict[str, Any]:
+        """Normalize a macro action from config, bounding repeat nesting."""
+        if depth > 5:
+            return {"type": "delay", "ms": 0}
         source = action if isinstance(action, dict) else {}
         action_type = str(source.get("type", "hotkey") or "hotkey")
         if action_type not in MOUSE_MACRO_ACTION_TYPES:
@@ -410,7 +472,10 @@ class SettingsManager:
             if not isinstance(nested_actions, list):
                 nested_actions = []
             normalized["count"] = bounded_int(source.get("count", 1), 1, 0, 1000)
-            normalized["actions"] = [self._normalize_macro_action(action) for action in nested_actions[:32]]
+            normalized["actions"] = [
+                self._normalize_macro_action(nested, depth + 1)
+                for nested in nested_actions[:32]
+            ]
         return normalized
 
     def _normalize_macro_rule(self, rule: Dict[str, Any], index: int = 0) -> Dict[str, Any]:
@@ -435,8 +500,10 @@ class SettingsManager:
             "cancelOnHoldRelease": bool(source.get("cancelOnHoldRelease", True)),
             "cancelOnPressRelease": bool(source.get("cancelOnPressRelease", False)),
             "cancelOnFocusLost": bool(source.get("cancelOnFocusLost", False)),
-            "cooldownMs": max(0, min(60000, int(source.get("cooldownMs", 0) or 0))),
-            "loopIntervalMs": max(1, min(60000, int(source.get("loopIntervalMs", source.get("cooldownMs", 1)) or 1))),
+            "cooldownMs": bounded_int(source.get("cooldownMs", 0), 0, 0, 60000),
+            "loopIntervalMs": bounded_int(
+                source.get("loopIntervalMs", source.get("cooldownMs", 1)), 1, 1, 60000
+            ),
             "loopWhilePressHeld": bool(source.get("loopWhilePressHeld", False)),
             "interruptible": bool(source.get("interruptible", True)),
             "actions": [self._normalize_macro_action(action) for action in actions[:32]],
@@ -485,7 +552,7 @@ class SettingsManager:
 
     def _resolve_preset(self, interval_ms: int) -> str:
         """Resolve a click interval to its preset label."""
-        normalized = max(1, int(interval_ms))
+        normalized = bounded_int(interval_ms, 100, 1, 60000)
         for preset_key, preset_interval in CLICKER_PRESETS.items():
             if preset_interval == normalized:
                 return preset_key
@@ -619,8 +686,14 @@ class SettingsManager:
             payload = deep_copy(self.data)
             payload.pop("clickerActiveProfile", None)
             payload.pop("clicker", None)
-            with open(CONFIG_PATH, "w", encoding="utf-8") as file:
+            directory = os.path.dirname(CONFIG_PATH) or "."
+            os.makedirs(directory, exist_ok=True)
+            temp_path = f"{CONFIG_PATH}.tmp"
+            with open(temp_path, "w", encoding="utf-8") as file:
                 json.dump(payload, file, ensure_ascii=False, indent=2)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temp_path, CONFIG_PATH)
             return True
         except Exception as exc:
             self.last_error = str(exc)

@@ -93,6 +93,38 @@ class SettingsApplyControllerTests(unittest.TestCase):
         self.assertNotIn("sync_clicker", calls)
         self.assertNotIn("show_saved_feedback", calls)
 
+    def test_duplicate_hotkeys_keep_existing_registrations(self):
+        calls = []
+        settings = types.SimpleNamespace(
+            data={}, upsert_clicker_profile=lambda profile: None
+        )
+        controller = SettingsApplyController(
+            settings=settings,
+            collect_general_form_data=lambda: {"startup": {"launchOnBoot": False}},
+            collect_clicker_profile_data=lambda: {"id": "p1"},
+            apply_general_form_data=lambda s, data: None,
+            set_startup=lambda enabled: True,
+            get_startup_enabled=lambda: False,
+            save_settings=lambda context: True,
+            sync_lock_runtime=lambda: None,
+            get_active_clicker_profile=lambda: {"enabled": True},
+            stop_clicker=lambda **kwargs: None,
+            sync_clicker_runtime=lambda: None,
+            sync_macro_runtime=lambda: None,
+            unregister_hotkeys=lambda: calls.append("unregister_hotkeys"),
+            register_hotkeys=lambda data: (calls.append("register_hotkeys") or True, []),
+            on_hotkey_conflict=lambda errors: calls.append(("hotkey_conflict", errors)),
+            apply_theme=lambda: None,
+            refresh_ui=lambda: None,
+            refresh_profiles=lambda: None,
+            show_saved_feedback=lambda: None,
+            validate_hotkeys=lambda data: ["Ctrl+F9: duplicate"],
+        )
+
+        controller.apply(show_feedback=False)
+
+        self.assertEqual(calls, [("hotkey_conflict", ["Ctrl+F9: duplicate"])])
+
 
 if __name__ == "__main__":
     unittest.main()

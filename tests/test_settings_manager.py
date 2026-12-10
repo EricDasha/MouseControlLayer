@@ -67,6 +67,55 @@ class SettingsManagerTests(unittest.TestCase):
         self.assertNotIn("clicker", payload)
         self.assertNotIn("clickerActiveProfile", payload)
 
+    def test_invalid_config_shapes_are_coerced_instead_of_crashing(self):
+        settings = settings_manager.SettingsManager.__new__(settings_manager.SettingsManager)
+        settings.loaded_from_path = ""
+        settings.last_error = ""
+        settings.data = {
+            "hotkeys": "off",
+            "windowSpecific": {"targetWindows": "game.exe"},
+            "recenter": {"intervalMs": "fast"},
+            "clickerProfiles": [{"id": "p", "intervalMs": None}],
+            "mouseMacros": {"rules": [{"cooldownMs": "abc", "loopIntervalMs": None}]},
+        }
+        settings._set_defaults()
+
+        self.assertEqual(settings.data["hotkeys"]["lock"]["key"], "F9")
+        self.assertEqual(settings.data["windowSpecific"]["targetWindows"], ["game.exe"])
+        self.assertEqual(settings.data["recenter"]["intervalMs"], 250)
+        self.assertEqual(settings.data["clickerProfiles"][0]["intervalMs"], 100)
+        self.assertEqual(settings.data["mouseMacros"]["rules"][0]["cooldownMs"], 0)
+        self.assertEqual(settings.data["mouseMacros"]["rules"][0]["loopIntervalMs"], 1)
+
+    def test_profile_recenter_feature_settings_are_normalized(self):
+        settings = settings_manager.SettingsManager.__new__(settings_manager.SettingsManager)
+        settings.loaded_from_path = ""
+        settings.last_error = ""
+        settings.data = {}
+        settings._set_defaults()
+        profile = settings._normalize_clicker_profile({
+            "id": "p",
+            "featureSettings": {"recenter": {"enabled": True, "intervalMs": "250"}},
+        })
+        self.assertEqual(profile["featureSettings"]["recenter"]["intervalMs"], 250)
+
+    def test_macro_repeat_nesting_is_bounded(self):
+        settings = settings_manager.SettingsManager.__new__(settings_manager.SettingsManager)
+        settings.loaded_from_path = ""
+        settings.last_error = ""
+        settings.data = {}
+        settings._set_defaults()
+        nested = {"type": "delay", "ms": 1}
+        for _ in range(10):
+            nested = {"type": "repeat", "count": 2, "actions": [nested]}
+        normalized = settings._normalize_macro_action(nested)
+        depth = 0
+        cursor = normalized
+        while cursor.get("type") == "repeat":
+            depth += 1
+            cursor = cursor["actions"][0]
+        self.assertLessEqual(depth, 6)
+
     def test_clicker_profile_crud_keeps_valid_active_profile(self):
         settings = settings_manager.SettingsManager.__new__(settings_manager.SettingsManager)
         settings.loaded_from_path = ""
@@ -229,6 +278,31 @@ class SettingsManagerTests(unittest.TestCase):
         self.assertEqual(triggers["swapMode"], "off")
         self.assertEqual(triggers["swapKey"]["key"], "")
         self.assertEqual(triggers["swapMouseButton"], "x2")
+
+    def test_clicker_profile_accepts_left_or_right_swap_source(self):
+        settings = settings_manager.SettingsManager.__new__(settings_manager.SettingsManager)
+        settings.loaded_from_path = ""
+        settings.last_error = ""
+        settings.data = {
+            "clickerProfiles": [
+                {
+                    "id": "default",
+                    "name": "Default",
+                    "triggers": {"swapMode": "mouseButton", "swapMouseButton": "leftright"},
+                }
+            ]
+        }
+        settings._set_defaults()
+
+        triggers = settings.data["clickerProfiles"][0]["triggers"]
+        self.assertEqual(triggers["swapMouseButton"], "leftRight")
+
+        settings.data["clickerProfiles"][0]["triggers"]["swapMouseButton"] = "either"
+        settings._ensure_clicker_profiles()
+        self.assertEqual(
+            settings.data["clickerProfiles"][0]["triggers"]["swapMouseButton"],
+            "leftRight",
+        )
 
     def test_clicker_profile_normalizes_input_backend(self):
         settings = settings_manager.SettingsManager.__new__(settings_manager.SettingsManager)

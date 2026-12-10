@@ -104,6 +104,16 @@ class InputService:
     def fallback_policy(self) -> str:
         return normalize_fallback_policy(self._get_fallback_policy())
 
+    def uses_hardware_mouse(self) -> bool:
+        """Return whether mouse output comes from a real USB HID device.
+
+        Hardware HID clicks are ordinary USB input, so the low-level hook
+        cannot flag them as injected; callers that read global button state
+        must account for the pulses they generate themselves.
+        """
+        backend, _reason = self._resolve_backend(self.backend())
+        return backend == BACKEND_SERIAL_HID
+
     def _resolve_backend(self, requested: str) -> tuple[str, str | None]:
         if requested == BACKEND_AUTO:
             return BACKEND_NATIVE_SENDINPUT, None

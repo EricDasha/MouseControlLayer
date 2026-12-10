@@ -2,6 +2,7 @@
 Windows API helpers for MCL.
 Provides cursor control, hotkey management, window information, and single instance detection.
 """
+import atexit
 import ctypes
 import os
 import sys
@@ -337,6 +338,17 @@ def unclip_cursor() -> None:
         raise ctypes.WinError()
 
 
+def _release_cursor_clip_at_exit() -> None:
+    """Best-effort clip release so a crash cannot leave the desktop locked."""
+    try:
+        user32.ClipCursor(None)
+    except Exception:
+        pass
+
+
+atexit.register(_release_cursor_clip_at_exit)
+
+
 def _send_input(inputs: List[INPUT]) -> bool:
     """Send one or more INPUT records through the standard Windows SendInput API."""
     if not inputs:
@@ -545,16 +557,22 @@ def get_window_center(hwnd: int) -> Optional[Tuple[int, int]]:
     return None
 
 
-@functools.lru_cache(maxsize=1024)
 def get_window_process_name(hwnd: int) -> Optional[str]:
     """Get the process name for a given window handle."""
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    
+    if not pid.value:
+        return None
+    return _get_process_name_for_pid(int(pid.value))
+
+
+@functools.lru_cache(maxsize=512)
+def _get_process_name_for_pid(pid: int) -> Optional[str]:
+    """Cache process names by PID so recycled HWNDs cannot return a stale name."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
     if not handle:
         return None
-    
+
     try:
         filename_buffer = ctypes.create_unicode_buffer(260)
         size = wintypes.DWORD(260)
@@ -562,7 +580,7 @@ def get_window_process_name(hwnd: int) -> Optional[str]:
             return os.path.basename(filename_buffer.value)
     finally:
         kernel32.CloseHandle(handle)
-    
+
     return None
 
 
@@ -755,27 +773,40 @@ def _detect_duplicate_hotkeys(specs: List[Tuple[int, Dict[str, Any]]]) -> List[s
     return errors
 
 
-def register_hotkeys(settings_data: Dict[str, Any]) -> Tuple[bool, List[str]]:
-    """
-    Register all hotkeys from settings.
-    Returns (all_success, list_of_errors).
-    """
+def _build_hotkey_specs(settings_data: Dict[str, Any]) -> List[Tuple[int, Dict[str, Any]]]:
+    """Collect the hotkey specs the app wants to register."""
     hk = settings_data.get("hotkeys", {})
-    errors = []
-    
+    if not isinstance(hk, dict):
+        hk = {}
     active_profile = _resolve_active_clicker_profile(settings_data)
     active_triggers = active_profile.get("triggers", {})
+    if not isinstance(active_triggers, dict):
+        active_triggers = {}
     clicker_toggle_spec = (
         active_triggers.get("toggleHotkey", active_profile.get("hotkeyToggle", {}))
         if active_triggers.get("mode", "toggle") == "toggle"
         else {"key": ""}
     )
-    specs = [
+    return [
         (HOTKEY_ID_LOCK, hk.get("lock", {})),
         (HOTKEY_ID_UNLOCK, hk.get("unlock", {})),
         (HOTKEY_ID_TOGGLE, hk.get("toggle", {})),
         (HOTKEY_ID_CLICKER_TOGGLE, clicker_toggle_spec),
     ]
+
+
+def validate_hotkeys(settings_data: Dict[str, Any]) -> List[str]:
+    """Return duplicate-hotkey errors without touching current registrations."""
+    return _detect_duplicate_hotkeys(_build_hotkey_specs(settings_data))
+
+
+def register_hotkeys(settings_data: Dict[str, Any]) -> Tuple[bool, List[str]]:
+    """
+    Register all hotkeys from settings.
+    Returns (all_success, list_of_errors).
+    """
+    errors: List[str] = []
+    specs = _build_hotkey_specs(settings_data)
 
     errors.extend(_detect_duplicate_hotkeys(specs))
     if errors:

@@ -64,8 +64,25 @@ class SerialHidConnectionMockedTest(unittest.TestCase):
         hid = shb.SerialHidBackend()
         sent = []
         hid.send = lambda cmd: (sent.append(cmd), True)[1]
-        self.assertTrue(hid.mouse_move_relative(10, -5))
+        with mock.patch.object(shb.time, "sleep"):
+            self.assertTrue(hid.mouse_move_relative(10, -5))
         self.assertEqual(sent, ["x10", "y-5"])
+
+    def test_backend_move_chunks_beyond_127(self):
+        hid = shb.SerialHidBackend()
+        sent = []
+        hid.send = lambda cmd: (sent.append(cmd), True)[1]
+        with mock.patch.object(shb.time, "sleep"):
+            self.assertTrue(hid.mouse_move_relative(300, -200))
+        self.assertEqual(sent, ["x127", "x127", "x46", "y-127", "y-73"])
+
+    def test_backend_rejects_unsupported_side_buttons(self):
+        hid = shb.SerialHidBackend()
+        sent = []
+        hid.send = lambda cmd: (sent.append(cmd), True)[1]
+        self.assertFalse(hid.mouse_down("x1"))
+        self.assertFalse(hid.click_mouse("x2"))
+        self.assertEqual(sent, [])
 
     def test_registry_status_when_no_device(self):
         with mock.patch.object(shb, "SERIAL_AVAILABLE", False), mock.patch.object(

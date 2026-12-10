@@ -31,6 +31,7 @@ class SettingsApplyController:
         refresh_ui: Callable[[], None],
         refresh_profiles: Callable[[], None],
         show_saved_feedback: Callable[[], None],
+        validate_hotkeys: Callable[[Dict[str, Any]], list[str]] | None = None,
     ):
         self._settings = settings
         self._collect_general_form_data = collect_general_form_data
@@ -46,6 +47,7 @@ class SettingsApplyController:
         self._sync_macro_runtime = sync_macro_runtime
         self._unregister_hotkeys = unregister_hotkeys
         self._register_hotkeys = register_hotkeys
+        self._validate_hotkeys = validate_hotkeys or (lambda _data: [])
         self._on_hotkey_conflict = on_hotkey_conflict
         self._apply_theme = apply_theme
         self._refresh_ui = refresh_ui
@@ -74,10 +76,15 @@ class SettingsApplyController:
 
         self._sync_macro_runtime()
 
-        self._unregister_hotkeys()
-        success, errors = self._register_hotkeys(self._settings.data)
-        if not success:
-            self._on_hotkey_conflict(errors)
+        duplicate_errors = self._validate_hotkeys(self._settings.data)
+        if duplicate_errors:
+            # Keep the previously working registrations instead of clearing them all.
+            self._on_hotkey_conflict(duplicate_errors)
+        else:
+            self._unregister_hotkeys()
+            success, errors = self._register_hotkeys(self._settings.data)
+            if not success:
+                self._on_hotkey_conflict(errors)
 
         self._apply_theme()
         self._refresh_ui()

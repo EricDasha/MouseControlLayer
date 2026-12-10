@@ -162,7 +162,9 @@ mod win {
             return None;
         }
         let scan = (mapped & 0xFF) as u16;
-        let flags = if mapped & 0x100 != 0 {
+        // MAPVK_VK_TO_VSC_EX reports extended keys as 0xE0xx / 0xE1xx (high byte),
+        // not as a 0x100 flag.
+        let flags = if mapped & 0xFF00 != 0 {
             KEYEVENTF_EXTENDEDKEY
         } else {
             0

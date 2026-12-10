@@ -118,6 +118,7 @@
   "clicker.mouse.x2": "侧键 X2（通常为前进）",
   "clicker.mouse.left": "左键",
   "clicker.mouse.right": "右键",
+  "clicker.mouse.leftOrRight": "左键或右键",
   "position.title": "回正位置",
   "position.virtualCenter": "虚拟屏中心",
   "position.primaryCenter": "主屏中心",
@@ -301,5 +302,8 @@
   "help.clickerInterval": "从一次点击开始到下一次点击开始的时间。100ms 表示每秒最多约 10 个点击周期；鼠标按住时长会占用周期中的一部分。",
   "help.clickerHoldMs": "每次点击按下后保持多久再松开。设为 0 时自动使用约 50% 的点击周期，并限制在 8-50ms。游戏漏掉短点击或武器需要松开发射时可适当增加。",
   "help.clickerTriggerMode": "切换模式每按一次快捷键启动或停止；按住键盘仅在按住指定键时运行；按住鼠标仅在按住指定鼠标键时运行。",
-  "clicker.inputBackend": "连点器后端"
+  "clicker.inputBackend": "连点器后端",
+  "board.connected": "小板：已连接（{port}）",
+  "board.absent": "小板：未检测到",
+  "board.pyserialMissing": "小板：缺少串口组件"
 }

@@ -7,6 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from ui.forms.settings_form import (
     apply_general_settings_form_data,
     collect_general_settings_form_data,
+    _collect_mouse_macro_settings,
 )
 from ui.forms.clicker_profile_form import collect_clicker_profile_form_data
 
@@ -171,6 +172,48 @@ clickerTriggerModeCombo=_ComboWidget("holdMouseButton"),
         self.assertEqual(profile["triggers"]["swapMouseButton"], "x2")
         self.assertEqual(profile["featureSettings"]["mouseMacros"], {"enabled": True})
         self.assertNotIn("startup", profile["featureSettings"])
+
+    def test_collect_macro_builder_preserves_rule_fields_it_does_not_edit(self):
+        window = types.SimpleNamespace(
+            settings=types.SimpleNamespace(data={"mouseMacros": {"rules": [{
+                "id": "r1",
+                "name": "Old",
+                "enabled": True,
+                "triggerMode": "hold",
+                "holdMouseButton": "x2",
+                "pressMouseButton": "left",
+                "cooldownMs": 250,
+                "interruptible": False,
+                "onCancel": [{"type": "delay", "ms": 5}],
+                "actions": [],
+            }]}}),
+            mouseMacroEnabledCheck=_CheckWidget(True),
+            mouseMacroSourceCombo=_ComboWidget("builder"),
+            mouseMacroConfigFileEdit=_LineEditWidget(""),
+            mouseMacroPanicHotkeyCapture=_HotkeyWidget({"key": "F12"}),
+            mouseMacroStartSoundEnabledCheck=_CheckWidget(False),
+            mouseMacroStartSoundPresetCombo=_ComboWidget("systemAsterisk"),
+            mouseMacroStartCustomSoundPathEdit=_LineEditWidget(""),
+            mouseMacroStopSoundEnabledCheck=_CheckWidget(False),
+            mouseMacroStopSoundPresetCombo=_ComboWidget("systemHand"),
+            mouseMacroStopCustomSoundPathEdit=_LineEditWidget(""),
+            mouseMacroActionTypeCombo=_ComboWidget("hotkey"),
+            mouseMacroActionHotkeyCapture=_HotkeyWidget({"modCtrl": True, "key": "C"}),
+            mouseMacroNameEdit=_LineEditWidget("New Name"),
+            mouseMacroRuleEnabledCheck=_CheckWidget(True),
+            mouseMacroTriggerModeCombo=_ComboWidget("toggleLoop"),
+            mouseMacroHoldCombo=_ComboWidget("x1"),
+            mouseMacroPressCombo=_ComboWidget("right"),
+        )
+
+        rule = _collect_mouse_macro_settings(window)["rules"][0]
+
+        self.assertEqual(rule["id"], "r1")
+        self.assertEqual(rule["name"], "New Name")
+        self.assertEqual(rule["triggerMode"], "toggleLoop")
+        self.assertEqual(rule["cooldownMs"], 250)
+        self.assertFalse(rule["interruptible"])
+        self.assertEqual(rule["onCancel"], [{"type": "delay", "ms": 5}])
 
 
 if __name__ == "__main__":

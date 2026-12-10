@@ -114,6 +114,7 @@
   "clicker.mouse.x2": "측면 버튼 X2 (보통 앞으로)",
   "clicker.mouse.left": "왼쪽 버튼",
   "clicker.mouse.right": "오른쪽 버튼",
+  "clicker.mouse.leftOrRight": "왼쪽 또는 오른쪽 버튼",
   "position.title": "대상 위치",
   "position.virtualCenter": "가상 화면 중앙",
   "position.primaryCenter": "기본 화면 중앙",
@@ -287,5 +288,8 @@
   "help.clickerInterval": "한 클릭이 시작된 시점부터 다음 클릭이 시작될 때까지의 시간입니다. 100ms는 초당 최대 약 10개의 클릭 주기를 뜻하며, 마우스를 누르는 시간도 이 주기에 포함됩니다.",
   "help.clickerHoldMs": "각 클릭에서 버튼을 누른 뒤 놓기까지 유지하는 시간입니다. 0이면 클릭 간격의 약 50%를 자동 사용하며 8-50ms로 제한됩니다. 짧은 클릭을 놓치는 게임이나 버튼을 놓을 때 발사되는 무기는 값을 늘리세요.",
   "help.clickerTriggerMode": "Toggle은 단축키를 누를 때마다 시작하거나 중지합니다. Hold Key는 지정한 키를 누르는 동안만, Hold Mouse Button은 선택한 마우스 버튼을 누르는 동안만 실행됩니다.",
-  "clicker.inputBackend": "클리커 백엔드"
+  "clicker.inputBackend": "클리커 백엔드",
+  "board.connected": "보드: 연결됨 ({port})",
+  "board.absent": "보드: 감지되지 않음",
+  "board.pyserialMissing": "보드: 시리얼 지원 없음"
 }

@@ -12,7 +12,7 @@ from app_paths import APP_DIR, ASSETS_DIR, RUN_DIR
 
 from win_api import (
     release_single_instance,
-    format_hotkey_display, register_hotkeys, unregister_hotkeys,
+    format_hotkey_display, register_hotkeys, unregister_hotkeys, validate_hotkeys,
     is_startup_enabled, set_startup_enabled, enumerate_visible_windows
 )
 from services.clicker_service import ClickerService
@@ -40,8 +40,10 @@ from ui.forms.clicker_profile_form import (
 from ui.forms.settings_form import (
     apply_general_settings_form_data,
     collect_general_settings_form_data,
+    load_mouse_macro_rule_into_form,
 )
 from ui.presenters.main_window_presenter import (
+    build_board_status,
     build_clicker_button_presentation,
     build_simple_info_text,
     build_status_badge_presentation,
@@ -137,6 +139,7 @@ class MainWindow(QtWidgets.QMainWindow):
             sync_macro_runtime=self._macro_service.sync_runtime,
             unregister_hotkeys=unregister_hotkeys,
             register_hotkeys=register_hotkeys,
+            validate_hotkeys=validate_hotkeys,
             on_hotkey_conflict=self._register_hotkeys_or_warn,
             apply_theme=self._apply_theme,
             refresh_ui=self._refresh_all_runtime_ui,
@@ -150,6 +153,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._apply_theme()
         self._create_tray()
         self._update_taskbar_status()
+        self._refresh_board_status()
     
     @property
     def locked(self) -> bool:
@@ -515,7 +519,21 @@ class MainWindow(QtWidgets.QMainWindow):
     
     def _setup_timers(self):
         """Setup timers for recentering and window focus checking."""
-        pass
+        self._board_status_timer = QtCore.QTimer(self)
+        self._board_status_timer.setInterval(3000)
+        self._board_status_timer.timeout.connect(self._refresh_board_status)
+        self._board_status_timer.start()
+
+    def _refresh_board_status(self):
+        """Update the RP2040 connection indicator on both pages."""
+        text, tone = build_board_status(self.i18n)
+        color = {"ok": "#34c759", "warn": "#ff9f0a"}.get(tone, "rgba(142, 142, 147, 0.95)")
+        for attribute in ("boardStatusLabel", "inputBackendStatusLabel"):
+            label = getattr(self, attribute, None)
+            if label is None:
+                continue
+            label.setText(text)
+            label.setStyleSheet(f"color: {color}; font-size: 12px;")
 
     def _schedule_live_apply(self):
         """Debounce settings persistence so advanced-page edits take effect immediately."""
@@ -764,6 +782,13 @@ class MainWindow(QtWidgets.QMainWindow):
             self._set_combo_data(getattr(self, "inputBackendCombo", None), self.settings.data.get("inputBackend", "auto"))
 
             macro_cfg = self.settings.data.get("mouseMacros", {})
+            macro_rules = macro_cfg.get("rules", [])
+            builder_rule = (
+                macro_rules[0]
+                if isinstance(macro_rules, list) and macro_rules and isinstance(macro_rules[0], dict)
+                else {}
+            )
+            load_mouse_macro_rule_into_form(self, builder_rule)
             self.mouseMacroEnabledCheck.setChecked(bool(macro_cfg.get("enabled", False)))
             self._set_combo_data(self.mouseMacroSourceCombo, macro_cfg.get("source", "builder"))
             self.mouseMacroConfigFileEdit.setText(str(macro_cfg.get("configFile", "") or ""))
@@ -818,6 +843,11 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _reregister_hotkeys(self) -> None:
         """Re-register global hotkeys after profile-affecting changes."""
+        duplicate_errors = validate_hotkeys(self.settings.data)
+        if duplicate_errors:
+            # Leave the currently working hotkeys registered.
+            self._register_hotkeys_or_warn(duplicate_errors)
+            return
         unregister_hotkeys()
         success, errors = register_hotkeys(self.settings.data)
         if not success:
@@ -1702,6 +1732,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _quit(self):
         """Quit the application."""
         try:
+            self._persist_window_size_if_enabled()
             self.stop_clicker(show_message=False)
             self._macro_service.stop()
             self._lock_service.release_cursor()

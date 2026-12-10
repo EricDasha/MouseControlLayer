@@ -66,27 +66,16 @@ def _collect_mouse_macro_settings(window) -> Dict[str, Any]:
         if action_type in ("key", "keyDown", "keyUp"):
             action = {"type": action_type, "key": action.get("key", "")}
 
-    builder_rule: Dict[str, Any] = {
-        "id": "builder-rule-1",
+    builder_rule: Dict[str, Any] = dict(current_rule)
+    builder_rule.update({
+        "id": str(current_rule.get("id") or "builder-rule-1"),
         "name": window.mouseMacroNameEdit.text().strip() or "Macro",
         "enabled": window.mouseMacroRuleEnabledCheck.isChecked(),
         "triggerMode": window.mouseMacroTriggerModeCombo.currentData() or "hold",
         "holdMouseButton": window.mouseMacroHoldCombo.currentData() or "x2",
         "pressMouseButton": window.mouseMacroPressCombo.currentData() or "left",
         "actions": [action],
-    }
-    for field in (
-        "holdKey",
-        "pressKey",
-        "toggleOnKey",
-        "toggleOffKey",
-        "toggleOnMouseButton",
-        "toggleOffMouseButton",
-        "loopIntervalMs",
-        "loopWhilePressHeld",
-    ):
-        if field in current_rule:
-            builder_rule[field] = current_rule[field]
+    })
 
     return {
         "enabled": window.mouseMacroEnabledCheck.isChecked(),
@@ -109,6 +98,45 @@ def _collect_mouse_macro_settings(window) -> Dict[str, Any]:
         },
         "rules": [builder_rule],
     }
+
+
+def _set_combo_data(combo, value) -> None:
+    """Select a combo entry by itemData without emitting extra changes of meaning."""
+    if combo is None:
+        return
+    for index in range(combo.count()):
+        if combo.itemData(index) == value:
+            combo.setCurrentIndex(index)
+            return
+
+
+def load_mouse_macro_rule_into_form(window, rule: Dict[str, Any]) -> None:
+    """Populate the macro builder controls from a single rule dict."""
+    if not hasattr(window, "mouseMacroNameEdit"):
+        return
+    source = rule if isinstance(rule, dict) else {}
+    actions = source.get("actions", [])
+    action = (
+        actions[0]
+        if isinstance(actions, list) and actions and isinstance(actions[0], dict)
+        else {}
+    )
+    window.mouseMacroRuleEnabledCheck.setChecked(bool(source.get("enabled", False)))
+    window.mouseMacroNameEdit.setText(str(source.get("name", "") or ""))
+    _set_combo_data(window.mouseMacroTriggerModeCombo, source.get("triggerMode", "hold"))
+    _set_combo_data(window.mouseMacroHoldCombo, source.get("holdMouseButton", "x2"))
+    _set_combo_data(window.mouseMacroPressCombo, source.get("pressMouseButton", "left"))
+    _set_combo_data(window.mouseMacroActionTypeCombo, action.get("type", "hotkey"))
+    _set_combo_data(window.mouseMacroActionMouseCombo, action.get("button", "left"))
+    window.mouseMacroActionHotkeyCapture.set_hotkey(action)
+    window.mouseMacroActionTextEdit.setText(str(action.get("text", "") or ""))
+    try:
+        delay_ms = int(action.get("ms", 100))
+    except (TypeError, ValueError):
+        delay_ms = 100
+    window.mouseMacroDelaySpin.setValue(delay_ms)
+    if hasattr(window, "_sync_mouse_macro_controls"):
+        window._sync_mouse_macro_controls()
 
 
 def collect_general_settings_form_data(window) -> Dict[str, Any]:

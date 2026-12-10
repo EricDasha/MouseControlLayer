@@ -64,10 +64,12 @@ def build_advanced_page(window) -> QtWidgets.QWidget:
     window.posCombo.addItem(window.i18n.t("position.custom", "Custom"), "custom")
     window.posCombo.currentIndexChanged.connect(lambda _index: window._schedule_live_apply())
     current_mode = window.settings.data["position"].get("mode", "virtualCenter")
+    window.posCombo.blockSignals(True)
     for i in range(window.posCombo.count()):
         if window.posCombo.itemData(i) == current_mode:
             window.posCombo.setCurrentIndex(i)
             break
+    window.posCombo.blockSignals(False)
     pos_layout.addWidget(window.posCombo)
     layout.addLayout(pos_layout)
 
@@ -186,6 +188,11 @@ def build_advanced_page(window) -> QtWidgets.QWidget:
     input_backend_layout.addWidget(window.inputBackendCombo)
     input_backend_layout.addStretch()
     layout.addLayout(input_backend_layout)
+
+    window.inputBackendStatusLabel = QtWidgets.QLabel()
+    window.inputBackendStatusLabel.setObjectName("inputBackendStatusLabel")
+    window.inputBackendStatusLabel.setStyleSheet("color: rgba(142, 142, 147, 0.95); font-size: 12px;")
+    layout.addWidget(window.inputBackendStatusLabel)
 
     input_backend_hint = QtWidgets.QLabel(
         window.i18n.t(
@@ -407,6 +414,10 @@ def build_advanced_page(window) -> QtWidgets.QWidget:
     window.clickerSwapMouseCombo.addItem(window.i18n.t("clicker.mouse.middle", "Middle Button"), "middle")
     window.clickerSwapMouseCombo.addItem(window.i18n.t("clicker.mouse.left", "Left Button"), "left")
     window.clickerSwapMouseCombo.addItem(window.i18n.t("clicker.mouse.right", "Right Button"), "right")
+    window.clickerSwapMouseCombo.addItem(
+        window.i18n.t("clicker.mouse.leftOrRight", "Left or Right Button"),
+        "leftRight",
+    )
     window.clickerSwapMouseCombo.currentIndexChanged.connect(lambda _index: window._schedule_live_apply())
     swap_mouse_layout.addWidget(window.clickerSwapMouseCombo)
     swap_mouse_layout.addStretch()

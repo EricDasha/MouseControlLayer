@@ -5,7 +5,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ui.pages.common import create_info_card
 
-MCL_VERSION = "1.2.1"
+MCL_VERSION = "1.2.2"
 
 
 def build_simple_page(window) -> QtWidgets.QWidget:
@@ -26,6 +26,12 @@ def build_simple_page(window) -> QtWidgets.QWidget:
     window.versionLabel.setStyleSheet("color: rgba(142, 142, 147, 0.75); font-size: 11px;")
     window.versionLabel.setObjectName("versionLabel")
     layout.addWidget(window.versionLabel)
+
+    window.boardStatusLabel = QtWidgets.QLabel()
+    window.boardStatusLabel.setAlignment(QtCore.Qt.AlignCenter)
+    window.boardStatusLabel.setObjectName("boardStatusLabel")
+    window.boardStatusLabel.setStyleSheet("color: rgba(142, 142, 147, 0.95); font-size: 12px;")
+    layout.addWidget(window.boardStatusLabel)
 
     window.configCard = create_info_card(
         window.i18n.t("simple.config.title", "Current Configuration")

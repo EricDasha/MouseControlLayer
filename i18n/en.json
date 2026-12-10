@@ -118,6 +118,7 @@
   "clicker.mouse.x2": "Side Button X2 (usually Forward)",
   "clicker.mouse.left": "Left Button",
   "clicker.mouse.right": "Right Button",
+  "clicker.mouse.leftOrRight": "Left or Right Button",
   "position.title": "Target Position",
   "position.virtualCenter": "Virtual screen center",
   "position.primaryCenter": "Primary screen center",
@@ -301,5 +302,8 @@
   "help.clickerInterval": "Time from the start of one click to the start of the next. 100ms means up to 10 click cycles per second. The mouse-down hold occupies part of this period.",
   "help.clickerHoldMs": "How long each click stays pressed before release. 0 uses automatic timing: about half of the click interval, limited to 8-50ms. Increase it for games that miss short clicks or weapons that fire on release.",
   "help.clickerTriggerMode": "Toggle starts or stops with one hotkey press. Hold Key runs only while a keyboard key is held. Hold Mouse Button runs only while the selected mouse button is held.",
-  "clicker.inputBackend": "Clicker Backend"
+  "clicker.inputBackend": "Clicker Backend",
+  "board.connected": "Board: connected ({port})",
+  "board.absent": "Board: not detected",
+  "board.pyserialMissing": "Board: serial support missing"
 }

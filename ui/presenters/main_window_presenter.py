@@ -5,7 +5,22 @@ from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
+from services import input_backends
 from win_api import format_hotkey_display
+
+
+def build_board_status(i18n) -> Tuple[str, str]:
+    """Describe whether the RP2040 board is currently reachable.
+
+    Returns (text, tone) where tone is "ok", "warn" or "off".
+    """
+    if not input_backends.SERIAL_AVAILABLE:
+        return i18n.t("board.pyserialMissing", "Board: serial support missing"), "warn"
+    port = input_backends.serial_port_name()
+    if port:
+        template = i18n.t("board.connected", "Board: connected ({port})")
+        return template.replace("{port}", port), "ok"
+    return i18n.t("board.absent", "Board: not detected"), "off"
 
 
 def resolve_clicker_preset(interval_ms: int, clicker_presets: Dict[str, Any]) -> str:
@@ -38,7 +53,8 @@ def describe_clicker_swap_source(i18n, triggers: Dict[str, Any]) -> str:
         button = str(triggers.get("swapMouseButton", "") or "")
         if not button:
             return ""
-        return i18n.t(f"clicker.mouse.{button}", button)
+        i18n_key = "leftOrRight" if button == "leftRight" else button
+        return i18n.t(f"clicker.mouse.{i18n_key}", button)
     return ""
 
 
