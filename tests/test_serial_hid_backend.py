@@ -117,6 +117,8 @@ class SerialHidConnectionMockedTest(unittest.TestCase):
 
     def test_registry_status_ready_when_device_present(self):
         with mock.patch.object(
+            input_backends, "_SERIAL_PORT_CACHE", (0.0, None)
+        ), mock.patch.object(
             shb.SerialHidConnection, "detect_port", return_value="COM9"
         ):
             status = input_backends.get_backend_status("serial-hid")

@@ -221,14 +221,14 @@ _SERIAL_PORT_CACHE_TTL_S = 5.0
 def serial_port_name() -> str | None:
     """Return the RP2040 serial port, cached briefly to avoid constant enumeration."""
     global _SERIAL_PORT_CACHE
-    if os.name != "nt" or not SERIAL_AVAILABLE:
+    from services import serial_hid_backend
+
+    if os.name != "nt" or not serial_hid_backend.SERIAL_AVAILABLE:
         return None
     now = time.monotonic()
     cached_at, cached_port = _SERIAL_PORT_CACHE
     if now - cached_at < _SERIAL_PORT_CACHE_TTL_S:
         return cached_port
-    from services.serial_hid_backend import find_device_port
-
-    port = find_device_port()
+    port = serial_hid_backend.find_device_port()
     _SERIAL_PORT_CACHE = (now, port)
     return port
