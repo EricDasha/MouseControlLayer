@@ -526,7 +526,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _refresh_board_status(self):
         """Update the RP2040 connection indicator on both pages."""
-        text, tone = build_board_status(self.i18n)
+        try:
+            text, tone = build_board_status(self.i18n)
+        except Exception:
+            text, tone = self.i18n.t("board.absent", "Board: not detected"), "off"
         color = {"ok": "#34c759", "warn": "#ff9f0a"}.get(tone, "rgba(142, 142, 147, 0.95)")
         for attribute in ("boardStatusLabel", "inputBackendStatusLabel"):
             label = getattr(self, attribute, None)
