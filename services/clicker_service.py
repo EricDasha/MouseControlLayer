@@ -79,7 +79,13 @@ class ClickerService(QtCore.QObject):
             on_key_event=self._emit_key_event,
             on_mouse_event=self._emit_mouse_event,
         )
-        self.inputEvent.connect(self._on_global_input_event)
+        # Must be queued: the emitter runs inside the WH_MOUSE_LL/WH_KEYBOARD_LL
+        # callback, and Windows blocks all input until that callback returns.
+        # Handling the event directly would start the clicker (SendInput, sound,
+        # UI refresh) inside the hook, freezing the mouse.
+        self.inputEvent.connect(
+            self._on_global_input_event, QtCore.Qt.ConnectionType.QueuedConnection
+        )
 
         self.hold_state_timer = QtCore.QTimer(self)
         self.hold_state_timer.timeout.connect(self._poll_hold_trigger_state)

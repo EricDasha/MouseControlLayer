@@ -184,6 +184,35 @@ class ServiceTests(unittest.TestCase):
         service.hold_state_timer.stop()
         service.clicker_timer.stop()
 
+    def test_clicker_hook_events_are_queued_to_the_event_loop(self):
+        profile = {
+            "enabled": True,
+            "intervalMs": 100,
+            "clickHoldMs": 50,
+            "processBlacklist": [],
+            "triggers": {"mode": "holdMouseButton", "holdMouseButton": "x1", "swapMode": "off"},
+        }
+        service = ClickerService(
+            get_profile=lambda: profile,
+            on_state_changed=lambda: None,
+            on_notify_started=lambda _profile: None,
+            on_notify_stopped=lambda _profile: None,
+            input_service=_FakeInputService(),
+            input_listener_factory=_FakeInputListener,
+        )
+
+        # The emitter runs inside the low-level hook; handling must not happen
+        # inline or Windows blocks mouse input while the clicker starts.
+        service._emit_mouse_event("x1", True)
+        self.assertNotIn("x1", service._pressed_mouse_buttons)
+
+        self.app.processEvents()
+        self.assertIn("x1", service._pressed_mouse_buttons)
+
+        service.stop(show_message=False)
+        service.hold_state_timer.stop()
+        service.clicker_timer.stop()
+
     def test_input_service_supports_mouse_move_and_scroll_actions(self):
         service = InputService(get_backend=lambda: "python-sendinput")
 

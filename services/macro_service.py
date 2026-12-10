@@ -104,7 +104,13 @@ class MouseMacroService(QtCore.QObject):
             on_key_event=self._emit_key_event,
             on_mouse_event=self._emit_mouse_event,
         )
-        self.inputEvent.connect(self._on_global_input_event)
+        # Queued on purpose: the emitter runs inside a low-level input hook and
+        # Windows holds all input until it returns. Panic handling injects key
+        # releases, so running it inline froze the mouse/keyboard for the hook
+        # timeout whenever a macro fired.
+        self.inputEvent.connect(
+            self._on_global_input_event, QtCore.Qt.ConnectionType.QueuedConnection
+        )
         self._hook_mode_active = False
         log_message("MouseMacroService initialized")
 
@@ -191,10 +197,10 @@ class MouseMacroService(QtCore.QObject):
             return
         normalized = self._normalize_input_name("key", key_name)
         if is_pressed and self._panic_hotkey_matches(normalized):
+            # Flag only: no file I/O or injected input while inside the hook.
             self._force_cancel_requested = True
             self._cancel_requested = True
             self._loop_stop_requested = True
-            log_message("MouseMacro panic stop flagged from input hook")
         self.inputEvent.emit("key", key_name, is_pressed)
 
     def _emit_mouse_event(self, button_name: str, is_pressed: bool) -> None:
