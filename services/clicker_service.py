@@ -58,6 +58,7 @@ class ClickerService(QtCore.QObject):
         self._pressed_mouse_buttons: Set[str] = set()
         self._input_service = input_service
         self._pending_self_events: Dict[Tuple[str, bool], list[float]] = {}
+        self._blacklist_cache: Tuple[float, Tuple[str, ...], bool] = (0.0, (), False)
         self._action_executor = MacroActionExecutor(
             input_service=input_service,
             click_mouse_func=click_mouse_func,
@@ -185,9 +186,16 @@ class ClickerService(QtCore.QObject):
         blacklist = profile.get("processBlacklist", [])
         if not blacklist:
             return False
+        now = time.monotonic()
+        cached_at, cached_blacklist, cached_result = self._blacklist_cache
+        current = tuple(str(item) for item in blacklist)
+        if cached_blacklist == current and now - cached_at < 0.5:
+            return cached_result
         hwnd, _title = get_active_window_info()
         process = get_window_process_name(hwnd) if hwnd else ""
-        return self._check_process_match(process or "", blacklist)
+        result = self._check_process_match(process or "", blacklist)
+        self._blacklist_cache = (now, current, result)
+        return result
 
     def _configured_click_button(self, profile: Dict[str, Any]) -> str:
         """Return the button configured for this profile."""

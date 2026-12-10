@@ -91,6 +91,10 @@ class InputService:
         self._get_backend = get_backend or (lambda: BACKEND_AUTO)
         self._get_fallback_backend = get_fallback_backend or (lambda: BACKEND_NATIVE_SENDINPUT)
         self._get_fallback_policy = get_fallback_policy or (lambda: "auto")
+        self._hardware_mouse_cache_at = 0.0
+        self._hardware_mouse_cached = False
+        self._last_fallback_key: tuple[str, str, str, str] | None = None
+        self._last_fallback_at = 0.0
         log_message(f"InputService initialized: rust_backend={native_input.status()}")
         log_message(f"InputService backend statuses: {all_backend_statuses()}")
 
@@ -111,8 +115,13 @@ class InputService:
         cannot flag them as injected; callers that read global button state
         must account for the pulses they generate themselves.
         """
+        now = time.monotonic()
+        if now - self._hardware_mouse_cache_at < 0.5:
+            return self._hardware_mouse_cached
         backend, _reason = self._resolve_backend(self.backend())
-        return backend == BACKEND_SERIAL_HID
+        self._hardware_mouse_cached = backend == BACKEND_SERIAL_HID
+        self._hardware_mouse_cache_at = now
+        return self._hardware_mouse_cached
 
     def _resolve_backend(self, requested: str) -> tuple[str, str | None]:
         if requested == BACKEND_AUTO:
@@ -124,13 +133,21 @@ class InputService:
         if policy in ("error", "disabled"):
             return requested, status.reason or status.state
         fallback = self.fallback_backend()
-        fallback_status = get_backend_status(fallback)
-        log_message(
-            "InputService backend fallback: "
-            f"requested={requested} actual={fallback} reason={status.reason or status.state} "
-            f"fallbackPolicy={policy} fallbackAvailable={fallback_status.available}"
-        )
-        return fallback, status.reason or status.state
+        reason = status.reason or status.state
+        # This runs on every click; without throttling a missing device would
+        # write a log line (and hit the disk) hundreds of times per second.
+        cache_key = (requested, fallback, reason, policy)
+        now = time.monotonic()
+        if cache_key != self._last_fallback_key or now - self._last_fallback_at > 10.0:
+            self._last_fallback_key = cache_key
+            self._last_fallback_at = now
+            fallback_status = get_backend_status(fallback)
+            log_message(
+                "InputService backend fallback: "
+                f"requested={requested} actual={fallback} reason={reason} "
+                f"fallbackPolicy={policy} fallbackAvailable={fallback_status.available}"
+            )
+        return fallback, reason
 
     def _native_enabled(self, backend: str) -> bool:
         return backend in {

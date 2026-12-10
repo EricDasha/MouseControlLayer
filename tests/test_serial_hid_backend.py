@@ -84,6 +84,29 @@ class SerialHidConnectionMockedTest(unittest.TestCase):
         self.assertFalse(hid.click_mouse("x2"))
         self.assertEqual(sent, [])
 
+    def test_status_uses_cached_port_lookup(self):
+        backend = input_backends.SerialHidBackend()
+        with mock.patch.object(
+            input_backends, "serial_port_name", return_value="COM9"
+        ) as lookup, mock.patch.object(
+            shb, "find_device_port", side_effect=AssertionError("must not enumerate")
+        ):
+            status = backend.status()
+        self.assertTrue(status.available)
+        lookup.assert_called_once()
+
+    def test_connect_failure_backs_off(self):
+        hid = shb.SerialHidBackend()
+        calls = []
+        hid._conn.connect = lambda: (calls.append(1), False)[1]
+        with mock.patch.object(shb.time, "monotonic", return_value=100.0):
+            self.assertFalse(hid.ensure_connected())
+            self.assertFalse(hid.ensure_connected())
+        self.assertEqual(len(calls), 1)
+        with mock.patch.object(shb.time, "monotonic", return_value=103.0):
+            self.assertFalse(hid.ensure_connected())
+        self.assertEqual(len(calls), 2)
+
     def test_registry_status_when_no_device(self):
         with mock.patch.object(shb, "SERIAL_AVAILABLE", False), mock.patch.object(
             input_backends, "SERIAL_AVAILABLE", False

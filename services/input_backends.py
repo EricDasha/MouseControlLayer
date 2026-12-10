@@ -168,8 +168,9 @@ class SerialHidBackend(InputBackend):
             return BackendStatus(self.name, False, "unavailable", "unsupported_os", self.capabilities)
         if not SERIAL_AVAILABLE:
             return BackendStatus(self.name, False, "unavailable", "pyserial_not_installed", self.capabilities)
-        from services.serial_hid_backend import find_device_port
-        port = find_device_port()
+        # Use the short-lived port cache: this runs on every click and native
+        # port enumeration costs ~13 ms, which would freeze the UI thread.
+        port = serial_port_name()
         return BackendStatus(
             self.name,
             available=port is not None,
@@ -214,7 +215,7 @@ def all_backend_statuses() -> Dict[str, Dict[str, Any]]:
 
 
 _SERIAL_PORT_CACHE: tuple[float, str | None] = (0.0, None)
-_SERIAL_PORT_CACHE_TTL_S = 2.0
+_SERIAL_PORT_CACHE_TTL_S = 5.0
 
 
 def serial_port_name() -> str | None:

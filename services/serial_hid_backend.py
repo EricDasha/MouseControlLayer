@@ -127,8 +127,11 @@ class SerialHidConnection:
 class SerialHidBackend:
     """Hardware HID backend that sends commands to RP2040 over serial."""
 
+    CONNECT_RETRY_INTERVAL_S = 2.0
+
     def __init__(self) -> None:
         self._conn = SerialHidConnection()
+        self._next_connect_try = 0.0
 
     @property
     def available(self) -> bool:
@@ -139,7 +142,14 @@ class SerialHidBackend:
     def ensure_connected(self) -> bool:
         if self._conn.is_connected:
             return True
-        return self._conn.connect()
+        now = time.monotonic()
+        if now < self._next_connect_try:
+            return False
+        if self._conn.connect():
+            return True
+        # Do not enumerate/open the port on every click while the board is gone.
+        self._next_connect_try = now + self.CONNECT_RETRY_INTERVAL_S
+        return False
 
     def disconnect(self) -> None:
         self._conn.disconnect()
