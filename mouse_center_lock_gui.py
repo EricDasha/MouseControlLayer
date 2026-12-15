@@ -4,6 +4,7 @@ MCL application entry point.
 from __future__ import annotations
 
 import sys
+import time
 
 from PySide6 import QtCore, QtWidgets
 
@@ -17,11 +18,16 @@ from win_api import (
     HOTKEY_ID_LOCK,
     HOTKEY_ID_TOGGLE,
     HOTKEY_ID_UNLOCK,
+    GlobalHotkeyHook,
     acquire_single_instance,
     register_hotkeys,
     release_single_instance,
     unregister_hotkeys,
 )
+
+# Both RegisterHotKey (WM_HOTKEY) and the low-level hook fallback can deliver
+# the same physical key press; collapse the duplicate pair.
+_HOTKEY_DEDUPE_WINDOW_S = 0.2
 
 
 def _extract_runtime_flags(argv: list[str]) -> tuple[list[str], bool]:
@@ -67,7 +73,13 @@ def _wire_hotkeys(app: QtWidgets.QApplication, window: MainWindow) -> None:
     app._hotkey_emitter = emitter
     app._hotkey_event_filter = event_filter
 
+    last_seen: dict[int, float] = {}
+
     def on_hotkey(hid: int) -> None:
+        now = time.monotonic()
+        if now - last_seen.get(hid, -1.0) < _HOTKEY_DEDUPE_WINDOW_S:
+            return
+        last_seen[hid] = now
         if hid == HOTKEY_ID_LOCK:
             window.lock(manual=True)
         elif hid == HOTKEY_ID_UNLOCK:
@@ -78,6 +90,16 @@ def _wire_hotkeys(app: QtWidgets.QApplication, window: MainWindow) -> None:
             window.toggle_clicker()
 
     emitter.hotkeyPressed.connect(on_hotkey)
+
+    def on_hook_hotkey(hid: int) -> None:
+        # Runs inside the low-level hook callback: defer to the UI event loop
+        # instead of touching window/ClipCursor state synchronously.
+        QtCore.QTimer.singleShot(0, lambda value=hid: emitter.hotkeyPressed.emit(value))
+
+    hook = GlobalHotkeyHook(on_hook_hotkey)
+    if not hook.start():
+        log_message("GlobalHotkeyHook: hotkey hook fallback unavailable; WM_HOTKEY only")
+    app._hotkey_hook = hook
 
 
 def main() -> int:
@@ -133,6 +155,9 @@ def main() -> int:
         window._macro_service.stop()
         window._lock_service.release_cursor()
     finally:
+        hook = getattr(app, "_hotkey_hook", None)
+        if hook is not None:
+            hook.stop()
         unregister_hotkeys()
         release_single_instance()
     return ret

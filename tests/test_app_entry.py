@@ -45,21 +45,52 @@ class AppEntryTests(unittest.TestCase):
             toggle_lock=mock.Mock(),
             toggle_clicker=mock.Mock(),
         )
+        hook = mock.Mock()
+        hook.start.return_value = True
+        hook_cls = mock.Mock(return_value=hook)
 
-        with mock.patch.object(app, "installNativeEventFilter") as install_native_event_filter:
+        with mock.patch.object(app, "installNativeEventFilter") as install_native_event_filter, \
+             mock.patch("mouse_center_lock_gui.GlobalHotkeyHook", hook_cls):
             mouse_center_lock_gui._wire_hotkeys(app, window)
         install_native_event_filter.assert_called_once()
+        hook.start.assert_called_once_with()
+        self.assertIs(app._hotkey_hook, hook)
 
-        emitter = app._hotkey_emitter
-        emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_LOCK)
-        emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_UNLOCK)
-        emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_TOGGLE)
-        emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_CLICKER_TOGGLE)
+        now = [1000.0]
 
-        window.lock.assert_called_once_with(manual=True)
-        window.unlock.assert_called_once_with(manual=True)
-        window.toggle_lock.assert_called_once_with()
-        window.toggle_clicker.assert_called_once_with()
+        def fake_monotonic():
+            return now[0]
+
+        with mock.patch("mouse_center_lock_gui.time.monotonic", side_effect=fake_monotonic):
+            emitter = app._hotkey_emitter
+            emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_LOCK)
+            emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_UNLOCK)
+            emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_TOGGLE)
+            emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_CLICKER_TOGGLE)
+
+            window.lock.assert_called_once_with(manual=True)
+            window.unlock.assert_called_once_with(manual=True)
+            window.toggle_lock.assert_called_once_with()
+            window.toggle_clicker.assert_called_once_with()
+
+            # The hook callback must defer to the event loop, then route like WM_HOTKEY.
+            hook_callback = hook_cls.call_args[0][0]
+            window.lock.reset_mock()
+            now[0] = 1001.0
+            hook_callback(mouse_center_lock_gui.HOTKEY_ID_LOCK)
+            window.lock.assert_not_called()
+            app.processEvents()
+            window.lock.assert_called_once_with(manual=True)
+
+            # A second delivery inside the dedupe window is ignored.
+            now[0] = 1001.05
+            emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_LOCK)
+            window.lock.assert_called_once_with(manual=True)
+
+            # After the dedupe window the hotkey works again.
+            now[0] = 1001.3
+            emitter.hotkeyPressed.emit(mouse_center_lock_gui.HOTKEY_ID_LOCK)
+            self.assertEqual(window.lock.call_count, 2)
 
 
 if __name__ == "__main__":

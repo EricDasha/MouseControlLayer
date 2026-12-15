@@ -1,3 +1,4 @@
+import ctypes
 import unittest
 from unittest import mock
 
@@ -5,6 +6,8 @@ import win_api
 
 
 class WinApiTests(unittest.TestCase):
+    def tearDown(self):
+        win_api._ACTIVE_HOTKEY_BINDINGS.clear()
     def test_detect_duplicate_hotkeys_reports_internal_duplicates(self):
         spec = {"modCtrl": True, "modAlt": True, "modShift": False, "modWin": False, "key": "K"}
         errors = win_api._detect_duplicate_hotkeys([
@@ -34,6 +37,90 @@ class WinApiTests(unittest.TestCase):
         self.assertTrue(success)
         self.assertEqual(errors, [])
         self.assertEqual(registered, [win_api.HOTKEY_ID_TOGGLE])
+
+    def test_register_hotkeys_records_hook_bindings_and_unregister_clears(self):
+        settings = {
+            "hotkeys": {
+                "toggle": {"modCtrl": False, "modAlt": False, "modShift": False, "modWin": False, "key": "F1"},
+            },
+        }
+        with mock.patch.object(win_api, "try_register_hotkey", return_value=(True, None)):
+            win_api.register_hotkeys(settings)
+        self.assertEqual(
+            win_api._ACTIVE_HOTKEY_BINDINGS,
+            {(0, win_api.key_to_vk("F1")): win_api.HOTKEY_ID_TOGGLE},
+        )
+
+        with mock.patch.object(win_api.user32, "UnregisterHotKey", return_value=1):
+            win_api.unregister_hotkeys()
+        self.assertEqual(win_api._ACTIVE_HOTKEY_BINDINGS, {})
+
+    def test_register_hotkeys_does_not_bind_failed_registration(self):
+        settings = {
+            "hotkeys": {
+                "toggle": {"modCtrl": False, "modAlt": False, "modShift": False, "modWin": False, "key": "F1"},
+            },
+        }
+        with mock.patch.object(win_api, "try_register_hotkey", return_value=(False, "taken")):
+            success, errors = win_api.register_hotkeys(settings)
+        self.assertFalse(success)
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(win_api._ACTIVE_HOTKEY_BINDINGS, {})
+
+    def test_try_register_hotkey_uses_no_repeat_flag(self):
+        with mock.patch.object(win_api.user32, "RegisterHotKey", return_value=1) as register:
+            success, error = win_api.try_register_hotkey(win_api.HOTKEY_ID_TOGGLE, win_api.MOD_CONTROL, 0x70)
+        self.assertTrue(success)
+        self.assertIsNone(error)
+        register.assert_called_once_with(
+            None,
+            win_api.HOTKEY_ID_TOGGLE,
+            win_api.MOD_CONTROL | win_api.MOD_NOREPEAT,
+            0x70,
+        )
+
+    def test_global_hotkey_hook_matches_bindings_and_ignores_auto_repeat(self):
+        win_api._ACTIVE_HOTKEY_BINDINGS[(win_api.MOD_CONTROL, 0x70)] = win_api.HOTKEY_ID_TOGGLE
+        fired = []
+        hook = win_api.GlobalHotkeyHook(on_hotkey=fired.append)
+
+        with mock.patch.object(win_api.user32, "CallNextHookEx", return_value=0), \
+             mock.patch.object(hook, "_modifier_flags", return_value=win_api.MOD_CONTROL):
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYDOWN, self._vk_ptr(0x70))
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYDOWN, self._vk_ptr(0x70))
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYUP, self._vk_ptr(0x70))
+        self.assertEqual(fired, [win_api.HOTKEY_ID_TOGGLE])
+
+        with mock.patch.object(win_api.user32, "CallNextHookEx", return_value=0), \
+             mock.patch.object(hook, "_modifier_flags", return_value=0):
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYDOWN, self._vk_ptr(0x70))
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYUP, self._vk_ptr(0x70))
+        self.assertEqual(fired, [win_api.HOTKEY_ID_TOGGLE])
+
+        with mock.patch.object(win_api.user32, "CallNextHookEx", return_value=0), \
+             mock.patch.object(hook, "_modifier_flags", return_value=win_api.MOD_CONTROL):
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYDOWN, self._vk_ptr(0x70))
+        self.assertEqual(fired, [win_api.HOTKEY_ID_TOGGLE, win_api.HOTKEY_ID_TOGGLE])
+
+    @staticmethod
+    def _vk_ptr(vk):
+        data = win_api.KBDLLHOOKSTRUCT()
+        data.vkCode = vk
+        data.flags = 0
+        return ctypes.pointer(data)
+
+    def test_global_hotkey_hook_swallows_callback_errors(self):
+        win_api._ACTIVE_HOTKEY_BINDINGS[(0, 0x70)] = win_api.HOTKEY_ID_TOGGLE
+
+        def boom(_hid):
+            raise RuntimeError("boom")
+
+        hook = win_api.GlobalHotkeyHook(on_hotkey=boom)
+        with mock.patch.object(win_api.user32, "CallNextHookEx", return_value=0), \
+             mock.patch.object(hook, "_modifier_flags", return_value=0), \
+             mock.patch.object(win_api, "log_exception") as log_exception:
+            hook._keyboard_callback(win_api.HC_ACTION, win_api.WM_KEYDOWN, self._vk_ptr(0x70))
+        log_exception.assert_called_once()
 
     def test_get_startup_command_points_to_gui_entry_when_not_frozen(self):
         with mock.patch.object(win_api.sys, "frozen", False, create=True):

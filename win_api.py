@@ -24,6 +24,13 @@ MOD_ALT = 0x0001
 MOD_CONTROL = 0x0002
 MOD_SHIFT = 0x0004
 MOD_WIN = 0x0008
+MOD_NOREPEAT = 0x4000
+
+# (mod_flags, vk) -> hotkey_id for the low-level keyboard hook fallback.
+# RegisterHotKey only queues WM_HOTKEY to the thread message queue; games can
+# suppress that (raw input RIDEV_NOHOTKEYS), while low-level hooks still see
+# the physical key press.
+_ACTIVE_HOTKEY_BINDINGS: Dict[Tuple[int, int], int] = {}
 
 # Hotkey IDs
 HOTKEY_ID_LOCK = 1
@@ -726,7 +733,7 @@ def try_register_hotkey(hotkey_id: int, mod_flags: int, vk: int) -> Tuple[bool, 
     if not vk:
         return False, "Invalid key"
     
-    if user32.RegisterHotKey(None, hotkey_id, mod_flags, vk):
+    if user32.RegisterHotKey(None, hotkey_id, mod_flags | MOD_NOREPEAT, vk):
         return True, None
     
     error_code = kernel32.GetLastError()
@@ -809,8 +816,10 @@ def register_hotkeys(settings_data: Dict[str, Any]) -> Tuple[bool, List[str]]:
 
     errors.extend(_detect_duplicate_hotkeys(specs))
     if errors:
+        _ACTIVE_HOTKEY_BINDINGS.clear()
         return False, errors
-    
+
+    bindings: Dict[Tuple[int, int], int] = {}
     for hotkey_id, spec in specs:
         mods = build_mod_flags(spec)
         vk = key_to_vk(spec.get("key", ""))
@@ -819,7 +828,12 @@ def register_hotkeys(settings_data: Dict[str, Any]) -> Tuple[bool, List[str]]:
         success, error = try_register_hotkey(hotkey_id, mods, vk)
         if not success:
             errors.append(f"{format_hotkey_display(spec)}: {error}")
-    
+        else:
+            bindings[(mods, vk)] = hotkey_id
+
+    _ACTIVE_HOTKEY_BINDINGS.clear()
+    _ACTIVE_HOTKEY_BINDINGS.update(bindings)
+
     return len(errors) == 0, errors
 
 
@@ -829,6 +843,7 @@ def unregister_hotkeys() -> None:
     user32.UnregisterHotKey(None, HOTKEY_ID_UNLOCK)
     user32.UnregisterHotKey(None, HOTKEY_ID_TOGGLE)
     user32.UnregisterHotKey(None, HOTKEY_ID_CLICKER_TOGGLE)
+    _ACTIVE_HOTKEY_BINDINGS.clear()
 
 
 LowLevelKeyboardProc = ctypes.WINFUNCTYPE(
@@ -932,6 +947,82 @@ class GlobalInputListener:
                 self.on_mouse_event(button_name, is_pressed)
 
         return user32.CallNextHookEx(self._mouse_hook, code, w_param, l_param)
+
+
+class GlobalHotkeyHook:
+    """Low-level keyboard hook that fires registered app hotkeys.
+
+    RegisterHotKey only posts WM_HOTKEY to the thread message queue. Some games
+    (e.g. titles registering raw input with RIDEV_NOHOTKEYS) swallow those
+    messages, so the hotkey silently stops working there while low-level hooks
+    still see the physical key press. This hook matches key presses against the
+    active RegisterHotKey bindings and invokes on_hotkey(hotkey_id).
+
+    The callback runs inside the Windows hook procedure, so it must stay short;
+    callers should defer real work to the UI thread.
+    """
+
+    def __init__(self, on_hotkey: Optional[Callable[[int], None]] = None):
+        self.on_hotkey = on_hotkey
+        self._hook = None
+        self._proc = LowLevelKeyboardProc(self._keyboard_callback)
+        self._keys_down: set = set()
+
+    def start(self) -> bool:
+        """Install the low-level keyboard hook."""
+        if self._hook:
+            return True
+        module = kernel32.GetModuleHandleW(None)
+        proc = ctypes.cast(self._proc, ctypes.c_void_p)
+        self._hook = user32.SetWindowsHookExW(WH_KEYBOARD_LL, proc, module, 0)
+        if not self._hook:
+            log_message(
+                "GlobalHotkeyHook: hook install failed "
+                f"error={kernel32.GetLastError()}"
+            )
+            self.stop()
+            return False
+        self._keys_down.clear()
+        return True
+
+    def stop(self) -> None:
+        """Remove the installed hook."""
+        if self._hook:
+            user32.UnhookWindowsHookEx(self._hook)
+            self._hook = None
+        self._keys_down.clear()
+
+    @staticmethod
+    def _modifier_flags() -> int:
+        mods = 0
+        if user32.GetAsyncKeyState(VK_CONTROL) & 0x8000:
+            mods |= MOD_CONTROL
+        if user32.GetAsyncKeyState(VK_MENU) & 0x8000:
+            mods |= MOD_ALT
+        if user32.GetAsyncKeyState(VK_SHIFT) & 0x8000:
+            mods |= MOD_SHIFT
+        if (user32.GetAsyncKeyState(VK_LWIN) | user32.GetAsyncKeyState(VK_RWIN)) & 0x8000:
+            mods |= MOD_WIN
+        return mods
+
+    def _keyboard_callback(self, code, w_param, l_param):
+        if code == HC_ACTION:
+            try:
+                data = ctypes.cast(l_param, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+                vk = int(data.vkCode)
+                if w_param in (WM_KEYDOWN, WM_SYSKEYDOWN):
+                    if vk not in self._keys_down:
+                        self._keys_down.add(vk)
+                        hotkey_id = _ACTIVE_HOTKEY_BINDINGS.get(
+                            (self._modifier_flags(), vk)
+                        )
+                        if hotkey_id is not None and self.on_hotkey:
+                            self.on_hotkey(hotkey_id)
+                elif w_param in (WM_KEYUP, WM_SYSKEYUP):
+                    self._keys_down.discard(vk)
+            except Exception as exc:
+                log_exception("GlobalHotkeyHook callback failed", exc)
+        return user32.CallNextHookEx(self._hook, code, w_param, l_param)
 
 
 # --- Startup Management ---
